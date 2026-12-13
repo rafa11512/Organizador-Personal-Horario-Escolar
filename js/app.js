@@ -169,7 +169,21 @@ function saveStateToLocalStorage() {
       activeDraft.selectedGroupIds = [...state.selectedGroupIds];
     }
   }
-  // Ya no se guarda en localStorage por cada click para priorizar initial_data.json
+  try {
+    const stateData = {
+      term: state.term,
+      subjects: state.subjects,
+      selectedGroupIds: state.selectedGroupIds,
+      theme: state.theme,
+      gridStyle: state.gridStyle,
+      drafts: state.drafts,
+      activeDraftId: state.activeDraftId,
+      settings: state.settings
+    };
+    localStorage.setItem("horarioAppData", JSON.stringify(stateData));
+  } catch (err) {
+    console.warn("No se pudo guardar en LocalStorage:", err);
+  }
 }
 
 async function saveToServer() {
