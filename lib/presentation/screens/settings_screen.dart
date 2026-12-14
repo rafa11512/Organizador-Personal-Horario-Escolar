@@ -1,0 +1,454 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:horario_escolar/core/constants/app_constants.dart';
+import 'package:horario_escolar/core/theme/app_themes.dart';
+import 'package:horario_escolar/data/database/database_path_resolver.dart';
+import 'package:horario_escolar/domain/models/schedule_models.dart';
+import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
+import 'package:horario_escolar/presentation/widgets/backup_actions.dart';
+
+/// Pantalla de configuracion visual, rango de horas, dias y respaldos.
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key, required this.snapshot});
+
+  final ScheduleSnapshot snapshot;
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  late TextEditingController _termCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _termCtrl = TextEditingController(text: widget.snapshot.settings.term);
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.snapshot.settings.term != widget.snapshot.settings.term &&
+        _termCtrl.text != widget.snapshot.settings.term) {
+      _termCtrl.text = widget.snapshot.settings.term;
+    }
+  }
+
+  @override
+  void dispose() {
+    _termCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final settings = widget.snapshot.settings;
+    final locationAsync = ref.watch(databaseLocationProvider);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'Configuracion',
+          style: TextStyle(
+            fontSize: 21,
+            fontWeight: FontWeight.w700,
+            color: palette.settingsSurfaceText,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Personaliza las preferencias visuales y funcionales de tu organizador.',
+          style: TextStyle(fontSize: 13, color: palette.textMuted),
+        ),
+        const SizedBox(height: 16),
+        _SettingsSectionCard(
+          title: 'Periodo / Semestre',
+          icon: Icons.school_outlined,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _termCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del periodo',
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: () async {
+                  final nextTerm = _termCtrl.text.trim();
+                  if (nextTerm.isEmpty) return;
+                  final repo =
+                      await ref.read(scheduleRepositoryProvider.future);
+                  await repo.updateSettings(term: nextTerm);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Periodo actualizado.')),
+                  );
+                },
+                child: const Text('Aplicar'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _SettingsSectionCard(
+          title: 'Dias Visibles',
+          icon: Icons.calendar_view_week_outlined,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: AppConstants.allDays.map((day) {
+              final isSelected = settings.activeDays.contains(day);
+              return FilterChip(
+                label: Text(day),
+                selected: isSelected,
+                onSelected: (checked) async {
+                  final updated = Set<String>.from(settings.activeDays);
+                  if (checked) {
+                    updated.add(day);
+                  } else {
+                    if (updated.length <= 1) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Debe quedar al menos un dia visible.'),
+                        ),
+                      );
+                      return;
+                    }
+                    updated.remove(day);
+                  }
+                  final ordered = AppConstants.allDays
+                      .where(updated.contains)
+                      .toList(growable: false);
+                  final repo =
+                      await ref.read(scheduleRepositoryProvider.future);
+                  await repo.updateSettings(activeDays: ordered);
+                },
+              );
+            }).toList(growable: false),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _SettingsSectionCard(
+          title: 'Rango de Horas',
+          icon: Icons.schedule_outlined,
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 10,
+            children: [
+              SizedBox(
+                width: 160,
+                child: DropdownButtonFormField<int>(
+                  initialValue: settings.startHour,
+                  decoration: const InputDecoration(
+                    labelText: 'Hora de Inicio',
+                    isDense: true,
+                  ),
+                  items: List.generate(
+                    24,
+                    (h) => DropdownMenuItem(
+                      value: h,
+                      child: Text('${h.toString().padLeft(2, '0')}:00'),
+                    ),
+                  ),
+                  onChanged: (start) async {
+                    if (start == null) return;
+                    if (start > settings.endHour) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'La hora de inicio debe ser menor o igual a la de fin.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    final repo =
+                        await ref.read(scheduleRepositoryProvider.future);
+                    await repo.updateSettings(startHour: start);
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 160,
+                child: DropdownButtonFormField<int>(
+                  initialValue: settings.endHour,
+                  decoration: const InputDecoration(
+                    labelText: 'Hora de Fin',
+                    isDense: true,
+                  ),
+                  items: List.generate(
+                    24,
+                    (h) => DropdownMenuItem(
+                      value: h,
+                      child: Text('${h.toString().padLeft(2, '0')}:00'),
+                    ),
+                  ),
+                  onChanged: (end) async {
+                    if (end == null) return;
+                    if (end < settings.startHour) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'La hora de fin debe ser mayor o igual a la de inicio.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    final repo =
+                        await ref.read(scheduleRepositoryProvider.future);
+                    await repo.updateSettings(endHour: end);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _SettingsSectionCard(
+          title: 'Tema Visual Completo',
+          icon: Icons.palette_outlined,
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: kThemeOptions.map((option) {
+              final selected = settings.theme == option.id;
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () async {
+                  final repo =
+                      await ref.read(scheduleRepositoryProvider.future);
+                  await repo.updateSettings(theme: option.id);
+                },
+                child: Container(
+                  width: 112,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.bgCard,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: selected
+                          ? palette.accentPrimary
+                          : palette.borderColor,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: option.previewColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: palette.borderLight),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        option.name,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                          color: palette.textMain,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(growable: false),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _SettingsSectionCard(
+          title: 'Estilo de Cuadricula de Horarios',
+          icon: Icons.grid_view_outlined,
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: kGridStyleOptions.map((option) {
+              final selected = settings.gridStyle == option.id;
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () async {
+                  final repo =
+                      await ref.read(scheduleRepositoryProvider.future);
+                  await repo.updateSettings(gridStyle: option.id);
+                },
+                child: Container(
+                  width: 240,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: palette.bgCard,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: selected
+                          ? palette.accentPrimary
+                          : palette.borderColor,
+                      width: selected ? 2 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        option.name,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textMain,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        option.description,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(growable: false),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _SettingsSectionCard(
+          title: 'Base de Datos Local y Copias de Seguridad',
+          icon: Icons.storage_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              locationAsync.when(
+                loading: () => const Text('Verificando ubicacion de BD...'),
+                error: (err, _) => Text('Error de ubicacion: $err'),
+                data: (loc) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Modo activo: ${_describeStorageMode(loc.mode)}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textMain,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      loc.filePath,
+                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    ),
+                    if (loc.usedFallback && loc.noticeMessage != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        loc.noticeMessage!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: palette.warning,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  FilledButton.tonalIcon(
+                    onPressed: () => BackupActions.exportBackup(context, ref),
+                    icon: const Icon(Icons.download_outlined, size: 18),
+                    label: const Text('Guardar Copia (.json)'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => BackupActions.importBackup(context, ref),
+                    icon: const Icon(Icons.upload_file_outlined, size: 18),
+                    label: const Text('Cargar Copia (.json)'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => BackupActions.resetToSeed(context, ref),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Restablecer ejemplo'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _describeStorageMode(DatabaseStorageMode mode) {
+    switch (mode) {
+      case DatabaseStorageMode.portableExecutableDir:
+        return 'Portable junto al ejecutable';
+      case DatabaseStorageMode.appSupportFallback:
+        return 'Carpeta de usuario (AppData respaldo)';
+      case DatabaseStorageMode.mobilePrivate:
+        return 'Almacenamiento privado de la aplicacion';
+    }
+  }
+}
+
+class _SettingsSectionCard extends StatelessWidget {
+  const _SettingsSectionCard({
+    required this.title,
+    required this.icon,
+    required this.child,
+  });
+
+  final String title;
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.settingsSurfaceBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.settingsSurfaceBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 20, color: palette.accentPrimary),
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.settingsSurfaceText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}

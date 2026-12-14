@@ -1,0 +1,278 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:horario_escolar/core/theme/app_themes.dart';
+import 'package:horario_escolar/core/utils/time_utils.dart';
+import 'package:horario_escolar/domain/models/schedule_models.dart';
+import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
+
+/// Menu lateral o inferior en forma de arbol para activar/desactivar grupos
+/// dentro del borrador activo.
+class MateriasGruposPanel extends ConsumerStatefulWidget {
+  const MateriasGruposPanel({
+    super.key,
+    required this.snapshot,
+    this.onClose,
+    this.isBottomSheet = false,
+  });
+
+  final ScheduleSnapshot snapshot;
+  final VoidCallback? onClose;
+  final bool isBottomSheet;
+
+  @override
+  ConsumerState<MateriasGruposPanel> createState() =>
+      _MateriasGruposPanelState();
+}
+
+class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
+  final Set<String> _collapsedSubjectIds = <String>{};
+
+  Future<void> _toggleGroup(String groupId) async {
+    final repo = await ref.read(scheduleRepositoryProvider.future);
+    await repo.toggleGroupInActiveDraft(groupId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final selectedSet = widget.snapshot.selectedGroupIds.toSet();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: widget.isBottomSheet ? palette.bgCard : palette.sidebarBg,
+        border: widget.isBottomSheet
+            ? null
+            : Border(left: BorderSide(color: palette.sidebarBorder)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: palette.sidebarBorder),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.account_tree_outlined,
+                  size: 18,
+                  color: palette.accentPrimary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Materias y Grupos',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: widget.isBottomSheet
+                          ? palette.textMain
+                          : palette.sidebarText,
+                    ),
+                  ),
+                ),
+                if (widget.onClose != null)
+                  IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Cerrar panel',
+                    onPressed: widget.onClose,
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: widget.snapshot.subjects.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        'Aun no hay materias registradas. Agrega una en el Gestor de Materias.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: palette.textMuted),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(10),
+                    itemCount: widget.snapshot.subjects.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final subject = widget.snapshot.subjects[index];
+                      final isCollapsed =
+                          _collapsedSubjectIds.contains(subject.id);
+                      final subjectColor = parseHexColor(subject.colorHex);
+                      final activeCount = subject.groups
+                          .where((g) => selectedSet.contains(g.id))
+                          .length;
+
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: palette.subjectCardBg,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: palette.subjectCardBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                setState(() {
+                                  if (isCollapsed) {
+                                    _collapsedSubjectIds.remove(subject.id);
+                                  } else {
+                                    _collapsedSubjectIds.add(subject.id);
+                                  }
+                                });
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 9,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 10,
+                                      height: 10,
+                                      decoration: BoxDecoration(
+                                        color: subjectColor,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            subject.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                              color: palette.textMain,
+                                            ),
+                                          ),
+                                          if (subject.code.isNotEmpty)
+                                            Text(
+                                              '${subject.code} - $activeCount/${subject.groups.length} act.',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: palette.textMuted,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      isCollapsed
+                                          ? Icons.keyboard_arrow_down
+                                          : Icons.keyboard_arrow_up,
+                                      size: 18,
+                                      color: palette.textMuted,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (!isCollapsed && subject.groups.isNotEmpty) ...[
+                              Divider(
+                                height: 1,
+                                color: palette.subjectCardBorder,
+                              ),
+                              for (final group in subject.groups)
+                                _GroupSwitchTile(
+                                  group: group,
+                                  isSelected: selectedSet.contains(group.id),
+                                  accentColor: subjectColor,
+                                  onChanged: (_) => _toggleGroup(group.id),
+                                ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupSwitchTile extends StatelessWidget {
+  const _GroupSwitchTile({
+    required this.group,
+    required this.isSelected,
+    required this.accentColor,
+    required this.onChanged,
+  });
+
+  final SubjectGroupModel group;
+  final bool isSelected;
+  final Color accentColor;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final summary = group.schedule.isEmpty
+        ? 'Sin horario'
+        : group.schedule
+            .map(
+              (s) =>
+                  '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
+            )
+            .join(', ');
+
+    return InkWell(
+      onTap: () => onChanged(!isSelected),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          children: [
+            Checkbox(
+              value: isSelected,
+              activeColor: accentColor,
+              checkColor: contrastForegroundFor(accentColor),
+              onChanged: (val) => onChanged(val ?? false),
+              visualDensity: VisualDensity.compact,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Grupo ${group.groupCode}${group.professor.isNotEmpty ? " - ${group.professor}" : ""}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w400,
+                      color: palette.textMain,
+                    ),
+                  ),
+                  Text(
+                    summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: palette.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
