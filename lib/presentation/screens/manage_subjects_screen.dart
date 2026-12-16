@@ -6,6 +6,7 @@ import 'package:horario_escolar/core/utils/time_utils.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 import 'package:horario_escolar/presentation/widgets/color_palette_picker.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_export_actions.dart';
 
 /// Pantalla CRUD para administrar materias, grupos y sus bloques horarios.
 class ManageSubjectsScreen extends ConsumerStatefulWidget {
@@ -75,6 +76,15 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
                     ),
                     onChanged: (v) => setState(() => _query = v),
                   ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => ScheduleExportActions.exportCatalogReportPdf(
+                    context,
+                    ref,
+                    snapshot: widget.snapshot,
+                  ),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  label: const Text('Reporte PDF'),
                 ),
                 FilledButton.icon(
                   onPressed: () => _openSubjectDialog(),

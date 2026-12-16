@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/data/backup/backup_io_service.dart';
+import 'package:horario_escolar/data/export/export_delivery_service.dart';
 
 /// Secciones principales de la aplicacion.
 enum AppSection {
@@ -86,4 +87,9 @@ final selectedMobileDayProvider =
 /// Proveedor del servicio nativo de lectura/exportacion de respaldos JSON.
 final backupIoServiceProvider = Provider<BackupIoService>((ref) {
   return const BackupIoService();
+});
+
+/// Proveedor del servicio de entrega de exportaciones PNG y PDF.
+final exportDeliveryServiceProvider = Provider<ExportDeliveryService>((ref) {
+  return const ExportDeliveryService();
 });

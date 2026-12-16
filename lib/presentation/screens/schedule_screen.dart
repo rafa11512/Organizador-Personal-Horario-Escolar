@@ -9,6 +9,7 @@ import 'package:horario_escolar/presentation/providers/navigation_providers.dart
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 import 'package:horario_escolar/presentation/widgets/materias_grupos_panel.dart';
 import 'package:horario_escolar/presentation/widgets/resumen_carga_card.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_export_actions.dart';
 
 /// Pantalla principal del visualizador semanal de horario y gestor de borradores.
 class ScheduleScreen extends ConsumerWidget {
@@ -468,6 +469,26 @@ class _ScheduleToolbar extends ConsumerWidget {
                   icon: const Icon(Icons.checklist_rtl, size: 18),
                   label: const Text('Grupos'),
                 ),
+              OutlinedButton.icon(
+                onPressed: () => ScheduleExportActions.exportSchedulePng(
+                  context,
+                  ref,
+                  snapshot: snapshot,
+                  metrics: metrics,
+                ),
+                icon: const Icon(Icons.image_outlined, size: 18),
+                label: const Text('PNG'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => ScheduleExportActions.exportSchedulePdf(
+                  context,
+                  ref,
+                  snapshot: snapshot,
+                  metrics: metrics,
+                ),
+                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                label: const Text('PDF'),
+              ),
             ],
           ),
         ],

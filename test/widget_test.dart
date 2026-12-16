@@ -1,16 +1,19 @@
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horario_escolar/data/backup/backup_io_service.dart';
 import 'package:horario_escolar/data/database/app_database.dart';
 import 'package:horario_escolar/data/database/database_path_resolver.dart';
+import 'package:horario_escolar/data/export/export_delivery_service.dart';
 import 'package:horario_escolar/data/repositories/schedule_repository.dart';
 import 'package:horario_escolar/main.dart';
 import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
+import 'package:pdf/pdf.dart';
 
 class _FakeBackupIoService extends BackupIoService {
   const _FakeBackupIoService();
@@ -27,6 +30,50 @@ class _FakeBackupIoService extends BackupIoService {
   }
 }
 
+class _FakeExportDeliveryService extends ExportDeliveryService {
+  Uint8List? lastPngBytes;
+  Uint8List? lastPdfBytes;
+  String? lastPdfFileName;
+
+  @override
+  Future<ExportOutcome> deliverPng(
+    Uint8List pngBytes, {
+    String suggestedFileName = 'mi_horario.png',
+  }) async {
+    lastPngBytes = pngBytes;
+    return const ExportOutcome(
+      completed: true,
+      message: 'Imagen PNG exportada en prueba.',
+    );
+  }
+
+  @override
+  Future<ExportOutcome> previewAndPrintPdf({
+    required Future<Uint8List> Function(PdfPageFormat format) onLayout,
+    required PdfPageFormat initialFormat,
+    required String documentName,
+  }) async {
+    lastPdfBytes = await onLayout(initialFormat);
+    return const ExportOutcome(
+      completed: true,
+      message: 'Vista previa PDF ejecutada en prueba.',
+    );
+  }
+
+  @override
+  Future<ExportOutcome> saveOrSharePdf(
+    Uint8List pdfBytes, {
+    String suggestedFileName = 'horario.pdf',
+  }) async {
+    lastPdfBytes = pdfBytes;
+    lastPdfFileName = suggestedFileName;
+    return const ExportOutcome(
+      completed: true,
+      message: 'Documento PDF guardado en prueba.',
+    );
+  }
+}
+
 void main() {
   late String seedJson;
 
@@ -35,7 +82,12 @@ void main() {
     seedJson = File('assets/initial_data.json').readAsStringSync();
   });
 
-  Future<({AppDatabase db, ScheduleRepository repo})> pumpTestApp(
+  Future<
+      ({
+        AppDatabase db,
+        ScheduleRepository repo,
+        _FakeExportDeliveryService exportService,
+      })> pumpTestApp(
     WidgetTester tester, {
     required Size surfaceSize,
     DatabaseLocationInfo locationInfo = const DatabaseLocationInfo(
@@ -53,6 +105,7 @@ void main() {
 
     final db = AppDatabase.inMemory();
     final repo = ScheduleRepository(db);
+    final exportService = _FakeExportDeliveryService();
     await tester.runAsync(() => repo.ensureInitialized(seedJson: seedJson));
 
     await tester.pumpWidget(
@@ -63,6 +116,7 @@ void main() {
           scheduleRepositoryProvider.overrideWith((ref) async => repo),
           initialSeedJsonProvider.overrideWith((ref) async => seedJson),
           backupIoServiceProvider.overrideWithValue(const _FakeBackupIoService()),
+          exportDeliveryServiceProvider.overrideWithValue(exportService),
         ],
         child: const HorarioEscolarApp(),
       ),
@@ -74,7 +128,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    return (db: db, repo: repo);
+    return (db: db, repo: repo, exportService: exportService);
   }
 
   Future<void> settleAsync(WidgetTester tester) async {
@@ -92,7 +146,7 @@ void main() {
   }
 
   testWidgets(
-    'Escritorio: muestra horario, alterna tema Claro/Oscuro y navega entre vistas',
+    'Escritorio: muestra horario, alterna tema Claro/Oscuro, exporta PDF/PNG y navega entre vistas',
     (WidgetTester tester) async {
       final env = await pumpTestApp(
         tester,
@@ -104,15 +158,32 @@ void main() {
       expect(find.text('Resumen de Carga'), findsOneWidget);
       expect(find.text('Materias y Grupos'), findsWidgets);
       expect(find.text('Materia de Ejemplo'), findsWidgets);
+      expect(find.text('PNG'), findsOneWidget);
+      expect(find.text('PDF'), findsOneWidget);
+
+      // Exportar horario a PDF desde barra de herramientas
+      await tester.tap(find.text('PDF'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar / Compartir'));
+      await settleAsync(tester);
+      expect(env.exportService.lastPdfBytes, isNotNull);
+      expect(env.exportService.lastPdfFileName, 'horario_escolar.pdf');
+
+      // Exportar horario a PNG HD fuera de pantalla
+      await tester.tap(find.text('PNG'));
+      for (var i = 0; i < 12 && env.exportService.lastPngBytes == null; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+      }
+      expect(env.exportService.lastPngBytes, isNotNull);
+      expect(
+        env.exportService.lastPngBytes!.take(4).toList(),
+        [137, 80, 78, 71],
+      );
 
       // El boton de cabecera alterna entre Oscuro (muestra 'Claro') y Claro (muestra 'Oscuro').
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Claro'),
-        ),
-        findsOneWidget,
-      );
       await tester.tap(
         find.descendant(
           of: find.byType(AppBar),
@@ -134,10 +205,11 @@ void main() {
       expect(find.text('Ranking de Profesores'), findsOneWidget);
       expect(find.text('Profesor Genérico'), findsOneWidget);
 
-      // Navegar a Gestor de Materias y crear una nueva materia
+      // Navegar a Gestor de Materias, crear materia y exportar Reporte PDF
       await tester.tap(find.text('Gestor de Materias'));
       await settleAsync(tester);
       expect(find.text('Nueva Materia'), findsOneWidget);
+      expect(find.text('Reporte PDF'), findsOneWidget);
 
       await tester.tap(find.text('Nueva Materia'));
       await tester.pumpAndSettle();
@@ -148,6 +220,12 @@ void main() {
       await tester.tap(find.text('Guardar'));
       await settleAsync(tester);
       expect(find.text('Estructuras de Datos'), findsOneWidget);
+
+      await tester.tap(find.text('Reporte PDF'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar / Compartir'));
+      await settleAsync(tester);
+      expect(env.exportService.lastPdfFileName, 'catalogo_materias.pdf');
 
       // Navegar a Configuracion y cambiar tema visual completo a Nordic
       await tester.tap(find.text('Configuracion'));
@@ -180,7 +258,7 @@ void main() {
   );
 
   testWidgets(
-    'Movil: usa barra inferior, vista por Dia y selector de Grupos en BottomSheet',
+    'Movil: usa barra inferior, vista por Dia, exporta PNG sin desbordamiento y abre BottomSheet',
     (WidgetTester tester) async {
       final env = await pumpTestApp(
         tester,
@@ -198,6 +276,16 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.text('Dia'), findsOneWidget);
       expect(find.text('Semana'), findsOneWidget);
+
+      // Capturar PNG completo en pantalla movil sin overflow en Overlay
+      await tester.tap(find.text('PNG'));
+      for (var i = 0; i < 12 && env.exportService.lastPngBytes == null; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+      }
+      expect(env.exportService.lastPngBytes, isNotNull);
 
       // Abrir hoja inferior de Grupos y activar Grupo B
       await tester.tap(find.text('Grupos'));
