@@ -78,7 +78,7 @@ class AppShell extends ConsumerWidget {
             context,
             ref,
             palette,
-            isCompactHeader: isMobile,
+            isCompactHeader: constraints.maxWidth < 860,
           ),
           body: Column(
             children: [

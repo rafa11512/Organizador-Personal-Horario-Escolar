@@ -324,38 +324,43 @@ class _ScheduleToolbar extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               // Selector y acciones de borradores
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  color: palette.bgCard,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: palette.borderColor),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: activeDraft?.id,
-                    isDense: true,
-                    dropdownColor: palette.bgCard,
-                    items: snapshot.drafts
-                        .map(
-                          (d) => DropdownMenuItem<String>(
-                            value: d.id,
-                            child: Text(
-                              d.name,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: palette.textMain,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: palette.bgCard,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: palette.borderColor),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: activeDraft?.id,
+                      isDense: true,
+                      dropdownColor: palette.bgCard,
+                      items: snapshot.drafts
+                          .map(
+                            (d) => DropdownMenuItem<String>(
+                              value: d.id,
+                              child: Text(
+                                d.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: palette.textMain,
+                                ),
                               ),
                             ),
-                          ),
-                        )
-                        .toList(growable: false),
-                    onChanged: (draftId) async {
-                      if (draftId == null) return;
-                      final repo =
-                          await ref.read(scheduleRepositoryProvider.future);
-                      await repo.switchDraft(draftId);
-                    },
+                          )
+                          .toList(growable: false),
+                      onChanged: (draftId) async {
+                        if (draftId == null) return;
+                        final repo =
+                            await ref.read(scheduleRepositoryProvider.future);
+                        await repo.switchDraft(draftId);
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -926,22 +931,24 @@ class _DayColumnOverlay extends StatelessWidget {
     final startMinuteBaseline = startHour * 60;
     final pixelsPerMinute = hourHeight / 60.0;
 
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          left: BorderSide(
-            color: gridStyle == 'dots'
-                ? palette.borderColor.withValues(alpha: 0.35)
-                : palette.borderColor,
+    return ClipRect(
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(
+              color: gridStyle == 'dots'
+                  ? palette.borderColor.withValues(alpha: 0.35)
+                  : palette.borderColor,
+            ),
           ),
         ),
-      ),
-      child: Stack(
-        children: [
-          for (final placed in placedSlots)
-            _buildPositionedBlock(context, palette, placed, startMinuteBaseline,
-                pixelsPerMinute),
-        ],
+        child: Stack(
+          children: [
+            for (final placed in placedSlots)
+              _buildPositionedBlock(context, palette, placed,
+                  startMinuteBaseline, pixelsPerMinute),
+          ],
+        ),
       ),
     );
   }

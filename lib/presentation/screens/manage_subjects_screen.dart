@@ -521,44 +521,61 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                   decoration: const InputDecoration(labelText: 'Profesor'),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _difficulty,
-                        decoration: const InputDecoration(
-                          labelText: 'Dificultad',
-                        ),
-                        items: _difficulties
-                            .map(
-                              (d) => DropdownMenuItem(value: d, child: Text(d)),
-                            )
-                            .toList(growable: false),
-                        onChanged: (v) {
-                          if (v != null) setState(() => _difficulty = v);
-                        },
+                LayoutBuilder(
+                  builder: (diffCtx, diffConstraints) {
+                    final difficultyField = DropdownButtonFormField<String>(
+                      initialValue: _difficulty,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Dificultad',
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _tagsCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Etiquetas',
-                          hintText: 'Teoria, Lab',
-                        ),
+                      items: _difficulties
+                          .map(
+                            (d) => DropdownMenuItem(
+                              value: d,
+                              child: Text(d, overflow: TextOverflow.ellipsis),
+                            ),
+                          )
+                          .toList(growable: false),
+                      onChanged: (v) {
+                        if (v != null) setState(() => _difficulty = v);
+                      },
+                    );
+                    final tagsField = TextFormField(
+                      controller: _tagsCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Etiquetas',
+                        hintText: 'Teoria, Lab',
                       ),
-                    ),
-                  ],
+                    );
+
+                    if (diffConstraints.maxWidth < 320) {
+                      return Column(
+                        children: [
+                          difficultyField,
+                          const SizedBox(height: 10),
+                          tagsField,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: difficultyField),
+                        const SizedBox(width: 10),
+                        Expanded(child: tagsField),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 10),
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       'Estrellas:',
                       style: TextStyle(fontSize: 13, color: palette.textMuted),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 4),
                     for (var s = 1; s <= 5; s++)
                       IconButton(
                         visualDensity: VisualDensity.compact,
@@ -577,8 +594,10 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                   ],
                 ),
                 const Divider(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
                     const Text(
                       'Bloques de Horario',
@@ -605,92 +624,130 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 6),
                 for (var i = 0; i < _draftSlots.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 84,
-                          child: DropdownButtonFormField<String>(
-                            initialValue: _draftSlots[i].day,
-                            isDense: true,
-                            items: AppConstants.allDays
-                                .map(
-                                  (d) => DropdownMenuItem(
-                                    value: d,
-                                    child: Text(d),
-                                  ),
-                                )
-                                .toList(growable: false),
-                            onChanged: (d) {
-                              if (d != null) {
-                                setState(() => _draftSlots[i].day = d);
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () async {
-                              final picked = await _pickMinutes(
-                                _draftSlots[i].startMinutes,
-                              );
-                              if (picked != null) {
-                                setState(() {
-                                  _draftSlots[i].startMinutes = picked;
-                                  _slotError = null;
-                                });
-                              }
-                            },
-                            child: Text(
-                              TimeUtils.formatMinutesToTime(
-                                _draftSlots[i].startMinutes,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 4),
-                          child: Text('-'),
-                        ),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () async {
-                              final picked = await _pickMinutes(
-                                _draftSlots[i].endMinutes,
-                              );
-                              if (picked != null) {
-                                setState(() {
-                                  _draftSlots[i].endMinutes = picked;
-                                  _slotError = null;
-                                });
-                              }
-                            },
-                            child: Text(
-                              TimeUtils.formatMinutesToTime(
-                                _draftSlots[i].endMinutes,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (_draftSlots.length > 1)
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () {
+                    child: LayoutBuilder(
+                      builder: (slotCtx, slotConstraints) {
+                        final isNarrow = slotConstraints.maxWidth < 360;
+                        final dayDropdown = DropdownButtonFormField<String>(
+                          initialValue: _draftSlots[i].day,
+                          isDense: true,
+                          items: AppConstants.allDays
+                              .map(
+                                (d) => DropdownMenuItem(
+                                  value: d,
+                                  child: Text(d),
+                                ),
+                              )
+                              .toList(growable: false),
+                          onChanged: (d) {
+                            if (d != null) {
+                              setState(() => _draftSlots[i].day = d);
+                            }
+                          },
+                        );
+                        final startBtn = OutlinedButton(
+                          onPressed: () async {
+                            final picked = await _pickMinutes(
+                              _draftSlots[i].startMinutes,
+                            );
+                            if (picked != null) {
                               setState(() {
-                                _draftSlots.removeAt(i);
+                                _draftSlots[i].startMinutes = picked;
                                 _slotError = null;
                               });
-                            },
-                            icon: Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: palette.danger,
+                            }
+                          },
+                          child: Text(
+                            TimeUtils.formatMinutesToTime(
+                              _draftSlots[i].startMinutes,
                             ),
                           ),
-                      ],
+                        );
+                        final endBtn = OutlinedButton(
+                          onPressed: () async {
+                            final picked = await _pickMinutes(
+                              _draftSlots[i].endMinutes,
+                            );
+                            if (picked != null) {
+                              setState(() {
+                                _draftSlots[i].endMinutes = picked;
+                                _slotError = null;
+                              });
+                            }
+                          },
+                          child: Text(
+                            TimeUtils.formatMinutesToTime(
+                              _draftSlots[i].endMinutes,
+                            ),
+                          ),
+                        );
+                        final deleteBtn = _draftSlots.length > 1
+                            ? IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  setState(() {
+                                    _draftSlots.removeAt(i);
+                                    _slotError = null;
+                                  });
+                                },
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                  color: palette.danger,
+                                ),
+                              )
+                            : const SizedBox.shrink();
+
+                        if (isNarrow) {
+                          return Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: palette.bgSecondary,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: palette.borderColor),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: dayDropdown),
+                                    deleteBtn,
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Expanded(child: startBtn),
+                                    const Padding(
+                                      padding:
+                                          EdgeInsets.symmetric(horizontal: 6),
+                                      child: Text('-'),
+                                    ),
+                                    Expanded(child: endBtn),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        return Row(
+                          children: [
+                            SizedBox(width: 86, child: dayDropdown),
+                            const SizedBox(width: 6),
+                            Expanded(child: startBtn),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 4),
+                              child: Text('-'),
+                            ),
+                            Expanded(child: endBtn),
+                            deleteBtn,
+                          ],
+                        );
+                      },
                     ),
                   ),
                 if (_slotError != null)
@@ -830,26 +887,32 @@ class _SubjectManagerCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        subject.name,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: palette.textMain,
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          subject.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textMain,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '${subject.code.isEmpty ? "Sin clave" : subject.code} | '
-                        '${subject.credits} creditos | ${subject.hoursPerWeek} hrs/sem',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.textMuted,
+                        Text(
+                          '${subject.code.isEmpty ? "Sin clave" : subject.code} | '
+                          '${subject.credits} creditos | ${subject.hoursPerWeek} hrs/sem',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: palette.textMuted,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

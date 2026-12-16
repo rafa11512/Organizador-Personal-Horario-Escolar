@@ -217,11 +217,13 @@ class _ProfessorEvaluationDialogState
               ),
             ),
             const SizedBox(height: 6),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 for (var star = 1; star <= 5; star++)
                   IconButton(
                     tooltip: '$star estrellas',
+                    visualDensity: VisualDensity.compact,
                     onPressed: () => setState(() => _rating = star.toDouble()),
                     icon: Icon(
                       _rating >= star
@@ -229,7 +231,7 @@ class _ProfessorEvaluationDialogState
                           : Icons.star_outline_rounded,
                       color:
                           _rating >= star ? palette.warning : palette.textDim,
-                      size: 28,
+                      size: 26,
                     ),
                   ),
                 if (_rating > 0)
@@ -242,9 +244,15 @@ class _ProfessorEvaluationDialogState
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               initialValue: _difficulty,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Dificultad'),
               items: _difficulties
-                  .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                  .map(
+                    (d) => DropdownMenuItem(
+                      value: d,
+                      child: Text(d, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
                   .toList(growable: false),
               onChanged: (val) {
                 if (val != null) setState(() => _difficulty = val);

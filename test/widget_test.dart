@@ -305,4 +305,45 @@ void main() {
       await disposeTestApp(tester, env.db);
     },
   );
+
+  testWidgets(
+    'Movil estrecho (360x780) y Tableta (768x1024): abre dialogos sin desbordamiento',
+    (WidgetTester tester) async {
+      // 1. Prueba en telefono estrecho 360x780 abriendo formularios modales
+      final mobileEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(360, 780),
+      );
+
+      await tester.tap(find.text('Materias'));
+      await settleAsync(tester);
+
+      await tester.tap(find.text('Grupo').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Bloques de Horario'), findsOneWidget);
+
+      await tester.tap(find.text('Agregar dia'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar grupo'));
+      await settleAsync(tester);
+
+      await tester.tap(find.text('Profes'));
+      await settleAsync(tester);
+      await tester.tap(find.text('Calificar / Editar').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Guardar evaluacion'), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      await disposeTestApp(tester, mobileEnv.db);
+
+      // 2. Prueba en tableta 768x1024 usando NavigationRail
+      final tabletEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(768, 1024),
+      );
+      expect(find.byType(NavigationRail), findsOneWidget);
+      await disposeTestApp(tester, tabletEnv.db);
+    },
+  );
 }

@@ -76,6 +76,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     labelText: 'Nombre del periodo',
                     isDense: true,
                   ),
+                  onSubmitted: (value) async {
+                    final nextTerm = value.trim();
+                    if (nextTerm.isEmpty) return;
+                    final repo =
+                        await ref.read(scheduleRepositoryProvider.future);
+                    await repo.updateSettings(term: nextTerm);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Periodo actualizado.')),
+                    );
+                  },
                 ),
               ),
               const SizedBox(width: 10),
