@@ -41,7 +41,10 @@ try {
         if (Test-Path $WinZipTarget) {
             Remove-Item -Force $WinZipTarget
         }
-        Compress-Archive -Path "$WinReleaseDir\*" -DestinationPath $WinZipTarget -CompressionLevel Optimal
+        $ItemsToZip = Get-ChildItem -Path $WinReleaseDir |
+            Where-Object { $_.Name -notlike "horario.db*" } |
+            ForEach-Object { $_.FullName }
+        Compress-Archive -Path $ItemsToZip -DestinationPath $WinZipTarget -CompressionLevel Optimal
         $GeneratedArtifacts += $WinZipTarget
         Write-Host "Portable Windows generado: $WinZipTarget"
     }

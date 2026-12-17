@@ -7,17 +7,120 @@ import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 import 'package:horario_escolar/presentation/widgets/backup_actions.dart';
 
+/// Abre la ventana flotante de configuracion sobre la vista actual.
+Future<void> showSettingsDialog(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (_) => const SettingsDialog(),
+  );
+}
+
+/// Ventana modal flotante de configuracion visual, rango de horas, dias y respaldos.
+class SettingsDialog extends ConsumerWidget {
+  const SettingsDialog({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = AppPalette.of(context);
+    final snapshotAsync = ref.watch(scheduleSnapshotProvider);
+    final screenSize = MediaQuery.sizeOf(context);
+    final isCompact = screenSize.width < 640;
+
+    return AlertDialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 14 : 40,
+        vertical: 24,
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      title: Row(
+        children: [
+          Icon(Icons.tune_rounded, color: palette.accentPrimary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Configuracion',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: palette.settingsSurfaceText,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Cerrar',
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ],
+      ),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 640,
+          maxHeight: (screenSize.height * 0.68).clamp(240.0, 620.0),
+        ),
+        child: SizedBox(
+          width: 640,
+          child: snapshotAsync.when(
+            loading: () => const SizedBox(
+              height: 160,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+            error: (err, _) => Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Error al cargar configuracion: $err'),
+            ),
+            data: (snapshot) => _SettingsBody(
+              snapshot: snapshot,
+              showHeader: false,
+              padding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cerrar'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Pantalla de configuracion visual, rango de horas, dias y respaldos.
-class SettingsScreen extends ConsumerStatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.snapshot});
 
   final ScheduleSnapshot snapshot;
 
   @override
-  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+  Widget build(BuildContext context) {
+    return _SettingsBody(
+      snapshot: snapshot,
+      showHeader: true,
+      padding: const EdgeInsets.all(16),
+    );
+  }
 }
 
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+class _SettingsBody extends ConsumerStatefulWidget {
+  const _SettingsBody({
+    required this.snapshot,
+    required this.showHeader,
+    required this.padding,
+  });
+
+  final ScheduleSnapshot snapshot;
+  final bool showHeader;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  ConsumerState<_SettingsBody> createState() => _SettingsBodyState();
+}
+
+class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   late TextEditingController _termCtrl;
 
   @override
@@ -27,7 +130,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   @override
-  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+  void didUpdateWidget(covariant _SettingsBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.snapshot.settings.term != widget.snapshot.settings.term &&
         _termCtrl.text != widget.snapshot.settings.term) {
@@ -47,23 +150,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final settings = widget.snapshot.settings;
     final locationAsync = ref.watch(databaseLocationProvider);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Text(
-          'Configuracion',
-          style: TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w700,
-            color: palette.settingsSurfaceText,
+    return SingleChildScrollView(
+      padding: widget.padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+        if (widget.showHeader) ...[
+          Text(
+            'Configuracion',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w700,
+              color: palette.settingsSurfaceText,
+            ),
           ),
-        ),
-        const SizedBox(height: 4),
+          const SizedBox(height: 4),
+        ],
         Text(
           'Personaliza las preferencias visuales y funcionales de tu organizador.',
           style: TextStyle(fontSize: 13, color: palette.textMuted),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         _SettingsSectionCard(
           title: 'Periodo / Semestre',
           icon: Icons.school_outlined,
@@ -287,55 +395,63 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _SettingsSectionCard(
           title: 'Estilo de Cuadricula de Horarios',
           icon: Icons.grid_view_outlined,
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: kGridStyleOptions.map((option) {
-              final selected = settings.gridStyle == option.id;
-              return InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () async {
-                  final repo =
-                      await ref.read(scheduleRepositoryProvider.future);
-                  await repo.updateSettings(gridStyle: option.id);
-                },
-                child: Container(
-                  width: 240,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: palette.bgCard,
+          child: LayoutBuilder(
+            builder: (gridCtx, gridConstraints) {
+              final twoCols = gridConstraints.maxWidth >= 420;
+              final itemWidth = twoCols
+                  ? (gridConstraints.maxWidth - 10) / 2
+                  : gridConstraints.maxWidth;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: kGridStyleOptions.map((option) {
+                  final selected = settings.gridStyle == option.id;
+                  return InkWell(
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: selected
-                          ? palette.accentPrimary
-                          : palette.borderColor,
-                      width: selected ? 2 : 1,
+                    onTap: () async {
+                      final repo =
+                          await ref.read(scheduleRepositoryProvider.future);
+                      await repo.updateSettings(gridStyle: option.id);
+                    },
+                    child: Container(
+                      width: itemWidth,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: palette.bgCard,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selected
+                              ? palette.accentPrimary
+                              : palette.borderColor,
+                          width: selected ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            option.name,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textMain,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            option.description,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        option.name,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: palette.textMain,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        option.description,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: palette.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                  );
+                }).toList(growable: false),
               );
-            }).toList(growable: false),
+            },
           ),
         ),
         const SizedBox(height: 12),
@@ -402,7 +518,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -446,12 +563,14 @@ class _SettingsSectionCard extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: palette.accentPrimary),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: palette.settingsSurfaceText,
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.settingsSurfaceText,
+                  ),
                 ),
               ),
             ],

@@ -54,6 +54,18 @@ class AppShell extends ConsumerWidget {
     ),
   ];
 
+  void _handleNavSelect(
+    BuildContext context,
+    WidgetRef ref,
+    AppSection section,
+  ) {
+    if (section == AppSection.settings) {
+      showSettingsDialog(context);
+      return;
+    }
+    ref.read(currentSectionProvider.notifier).select(section);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = AppPalette.of(context);
@@ -92,11 +104,7 @@ class AppShell extends ConsumerWidget {
                   leading: Icon(Icons.folder_off_outlined, color: palette.warning),
                   actions: [
                     TextButton(
-                      onPressed: () {
-                        ref
-                            .read(currentSectionProvider.notifier)
-                            .select(AppSection.settings);
-                      },
+                      onPressed: () => showSettingsDialog(context),
                       child: const Text('Ver ruta'),
                     ),
                   ],
@@ -108,9 +116,8 @@ class AppShell extends ConsumerWidget {
                       _DesktopLeftSidebar(
                         currentSection: currentSection,
                         metrics: metrics,
-                        onSelect: (section) => ref
-                            .read(currentSectionProvider.notifier)
-                            .select(section),
+                        onSelect: (section) =>
+                            _handleNavSelect(context, ref, section),
                       )
                     else if (isMediumTablet)
                       NavigationRail(
@@ -119,9 +126,11 @@ class AppShell extends ConsumerWidget {
                           (item) => item.section == currentSection,
                         ),
                         labelType: NavigationRailLabelType.selected,
-                        onDestinationSelected: (idx) => ref
-                            .read(currentSectionProvider.notifier)
-                            .select(_navItems[idx].section),
+                        onDestinationSelected: (idx) => _handleNavSelect(
+                          context,
+                          ref,
+                          _navItems[idx].section,
+                        ),
                         destinations: _navItems
                             .map(
                               (item) => NavigationRailDestination(
@@ -154,9 +163,8 @@ class AppShell extends ConsumerWidget {
                   selectedIndex: _navItems.indexWhere(
                     (item) => item.section == currentSection,
                   ),
-                  onDestinationSelected: (idx) => ref
-                      .read(currentSectionProvider.notifier)
-                      .select(_navItems[idx].section),
+                  onDestinationSelected: (idx) =>
+                      _handleNavSelect(context, ref, _navItems[idx].section),
                   destinations: const [
                     NavigationDestination(
                       icon: Icon(Icons.calendar_month_outlined),

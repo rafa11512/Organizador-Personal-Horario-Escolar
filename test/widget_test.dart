@@ -227,15 +227,13 @@ void main() {
       await settleAsync(tester);
       expect(env.exportService.lastPdfFileName, 'catalogo_materias.pdf');
 
-      // Navegar a Configuracion y cambiar tema visual completo a Nordic
+      // Abrir Configuracion como ventana flotante y cambiar tema visual completo a Nordic
       await tester.tap(find.text('Configuracion'));
       await settleAsync(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.text('Tema Visual Completo'), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Nordic'),
-        200,
-        scrollable: find.byType(Scrollable).last,
-      );
+      await tester.ensureVisible(find.text('Nordic'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Nordic'));
       await settleAsync(tester);
 
@@ -248,7 +246,11 @@ void main() {
         findsOneWidget,
       );
 
-      // Navegar a Acerca de
+      // Cerrar ventana flotante de configuracion y navegar a Acerca de
+      await tester.tap(find.text('Cerrar'));
+      await settleAsync(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+
       await tester.tap(find.text('Acerca de'));
       await settleAsync(tester);
       expect(find.text('Rafael Piedra Sanchez'), findsOneWidget);
@@ -333,6 +335,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Guardar evaluacion'), findsOneWidget);
       await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Ajustes'));
+      await settleAsync(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Tema Visual Completo'), findsOneWidget);
+      await tester.tap(find.text('Cerrar'));
       await tester.pumpAndSettle();
 
       await disposeTestApp(tester, mobileEnv.db);
