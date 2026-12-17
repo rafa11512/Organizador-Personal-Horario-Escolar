@@ -1,9 +1,10 @@
 # Organizador de Horario Escolar (v2.0)
 
+- *(La version web estatica clasica se conserva en la rama `v1-web`).*
+
 Herramienta multiplataforma para planificar, comparar y optimizar horarios academicos de forma visual antes y durante los procesos de inscripcion o reinscripcion escolar.
 
 Descargas oficiales: [GitHub Releases](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest)  
-*(La version web estatica clasica se conserva en la rama `v1-web`).*
 
 ---
 
@@ -23,7 +24,7 @@ Armar un horario escolar suele implicar revisar listas largas de materias, compa
 
 ---
 
-## Funcionalidades principales (v2.0)
+## Funcionalidades principales
 
 ### Planificacion y control visual
 - **Interfaz responsiva multiplataforma:** barra lateral y arbol de grupos en escritorio; navegacion inferior, vista diaria o semanal y panel deslizable en celulares y tabletas.
