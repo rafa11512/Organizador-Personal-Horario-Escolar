@@ -26,6 +26,49 @@ class PlacedScheduleSlot {
 class TimetableLayoutEngine {
   TimetableLayoutEngine._();
 
+  /// Calcula la geometria visible y acotada de un bloque dentro de la cuadricula
+  /// `[startHour, endHour + 1)`. Devuelve `null` si el bloque queda fuera de
+  /// rango o su altura visible es menor a [minVisibleHeight].
+  static ({double top, double height, double left, double width})?
+      computeBlockBounds({
+    required PlacedScheduleSlot placed,
+    required double columnWidth,
+    required int startHour,
+    required int endHour,
+    required double hourHeight,
+    double horizontalInset = 2.0,
+    double verticalGap = 2.0,
+    double minBlockHeight = 24.0,
+    double minVisibleHeight = 4.0,
+    double minBlockWidth = 12.0,
+  }) {
+    final safeEndHour = endHour < startHour ? startHour : endHour;
+    final maxGridHeight = ((safeEndHour - startHour) + 1) * hourHeight;
+    final baselineMinutes = startHour * 60;
+    final pxPerMin = hourHeight / 60.0;
+
+    final rawTop = (placed.slot.startMinutes - baselineMinutes) * pxPerMin;
+    final rawHeight =
+        (placed.slot.durationMinutes * pxPerMin).clamp(minBlockHeight, 2000.0);
+    final rawBottom = rawTop + rawHeight;
+
+    final visibleTop = rawTop.clamp(0.0, maxGridHeight);
+    final visibleBottom = rawBottom.clamp(0.0, maxGridHeight);
+    final visibleHeight = visibleBottom - visibleTop - verticalGap;
+    if (visibleHeight < minVisibleHeight) return null;
+
+    final colWidth = columnWidth / placed.totalColumns;
+    final left = placed.columnIndex * colWidth + horizontalInset;
+    final width = (colWidth - horizontalInset * 2).clamp(minBlockWidth, 2000.0);
+
+    return (
+      top: visibleTop,
+      height: visibleHeight,
+      left: left,
+      width: width,
+    );
+  }
+
   static List<PlacedScheduleSlot> layoutDaySlots({
     required String day,
     required List<({SubjectModel subject, SubjectGroupModel group})>

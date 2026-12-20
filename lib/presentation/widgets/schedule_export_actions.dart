@@ -235,13 +235,16 @@ class ScheduleExportCanvas extends StatelessWidget {
                                   left: BorderSide(color: palette.borderColor),
                                 ),
                               ),
-                              child: Stack(
-                                children: _buildDayBlocks(
-                                  day: activeDays[dIdx],
-                                  dayWidth: actualDayWidth,
-                                  startHour: startHour,
-                                  hourHeight: hourHeight,
-                                  selectedEntries: selectedEntries,
+                              child: ClipRect(
+                                child: Stack(
+                                  children: _buildDayBlocks(
+                                    day: activeDays[dIdx],
+                                    dayWidth: actualDayWidth,
+                                    startHour: startHour,
+                                    endHour: endHour,
+                                    hourHeight: hourHeight,
+                                    selectedEntries: selectedEntries,
+                                  ),
                                 ),
                               ),
                             ),
@@ -262,6 +265,7 @@ class ScheduleExportCanvas extends StatelessWidget {
     required String day,
     required double dayWidth,
     required int startHour,
+    required int endHour,
     required double hourHeight,
     required List<({SubjectModel subject, SubjectGroupModel group})>
         selectedEntries,
@@ -272,31 +276,33 @@ class ScheduleExportCanvas extends StatelessWidget {
       collidingGroupIds: metrics.collidingGroupIds,
     );
 
-    final baseline = startHour * 60;
-    final pxPerMin = hourHeight / 60.0;
     final blocks = <Widget>[];
 
     for (final placed in placedSlots) {
-      final top = (placed.slot.startMinutes - baseline) * pxPerMin;
-      final height =
-          (placed.slot.durationMinutes * pxPerMin).clamp(24.0, 2000.0);
-      if (top + height <= 0) continue;
+      final bounds = TimetableLayoutEngine.computeBlockBounds(
+        placed: placed,
+        columnWidth: dayWidth,
+        startHour: startHour,
+        endHour: endHour,
+        hourHeight: hourHeight,
+        minBlockWidth: 20.0,
+      );
+      if (bounds == null) continue;
 
-      final colWidth = dayWidth / placed.totalColumns;
-      final left = placed.columnIndex * colWidth;
       final fillColor = parseHexColor(placed.subject.colorHex);
       final textColor = contrastForegroundFor(fillColor);
       final startStr = TimeUtils.formatMinutesToTime(placed.slot.startMinutes);
       final endStr = TimeUtils.formatMinutesToTime(placed.slot.endMinutes);
+      final visibleHeight = bounds.height;
 
       blocks.add(
         Positioned(
-          top: top < 0 ? 0 : top,
-          left: left + 2,
-          width: (colWidth - 4).clamp(20.0, 2000.0),
-          height: (top < 0 ? height + top : height) - 2,
+          top: bounds.top,
+          left: bounds.left,
+          width: bounds.width,
+          height: visibleHeight,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               color: fillColor,
               borderRadius: BorderRadius.circular(8),
@@ -308,39 +314,45 @@ class ScheduleExportCanvas extends StatelessWidget {
               ),
             ),
             child: ClipRect(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    placed.subject.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
-                  ),
-                  Text(
-                    '$startStr-$endStr | Gpo ${placed.group.groupCode}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: textColor.withValues(alpha: 0.92),
-                    ),
-                  ),
-                  if (height >= 48 && placed.group.classroom.isNotEmpty)
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      placed.group.classroom,
+                      placed.subject.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 10,
-                        color: textColor.withValues(alpha: 0.85),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
                       ),
                     ),
-                ],
+                    if (visibleHeight >= 32)
+                      Text(
+                        '$startStr-$endStr | Gpo ${placed.group.groupCode}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: textColor.withValues(alpha: 0.92),
+                        ),
+                      ),
+                    if (visibleHeight >= 48 &&
+                        placed.group.classroom.isNotEmpty)
+                      Text(
+                        placed.group.classroom,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: textColor.withValues(alpha: 0.85),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -464,10 +464,14 @@ class ScheduleRepository {
             );
       }
 
+      final usedSlotIds = <String>{};
       for (var i = 0; i < schedule.length; i++) {
         final slot = schedule[i];
-        final slotId =
-            slot.id.trim().isNotEmpty ? slot.id.trim() : '${groupId}_slot_$i';
+        var slotId = slot.id.trim();
+        if (slotId.isEmpty || !usedSlotIds.add(slotId)) {
+          slotId = '${groupId}_slot_${_uuid.v4()}';
+          usedSlotIds.add(slotId);
+        }
         await _db.into(_db.scheduleSlots).insert(
               ScheduleSlotsCompanion.insert(
                 id: slotId,

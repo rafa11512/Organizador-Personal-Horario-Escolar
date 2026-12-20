@@ -86,5 +86,77 @@ void main() {
       expect(bytes.length, greaterThan(1000));
       expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
     });
+
+    test('genera PDF sin desbordar cuando hay bloques fuera del rango horario y muchas materias', () async {
+      final theme = await SchedulePdfGenerator.loadPdfTheme(
+        regularFontBytes: regularFont,
+        boldFontBytes: boldFont,
+      );
+
+      final subjects = List.generate(12, (idx) {
+        final subId = 'sub-$idx';
+        final grpId = 'grp-$idx';
+        return SubjectModel(
+          id: subId,
+          code: 'COD-$idx',
+          name: 'Materia Extendida Numero $idx',
+          colorHex: '#0ea5e9',
+          credits: 5,
+          hoursPerWeek: 4,
+          groups: [
+            SubjectGroupModel(
+              id: grpId,
+              subjectId: subId,
+              groupCode: 'A',
+              classroom: 'Lab-$idx',
+              professor: 'Docente $idx',
+              professorRating: 4.5,
+              professorDifficulty: 'Media',
+              tags: const [],
+              review: '',
+              schedule: idx == 0
+                  ? const [
+                      ScheduleSlotModel(
+                        id: 's-early',
+                        day: 'Lun',
+                        startMinutes: 405, // 06:45 (antes de startHour=8)
+                        endMinutes: 482, // 08:02 (solo 2 min visibles)
+                      ),
+                      ScheduleSlotModel(
+                        id: 's-late',
+                        day: 'Mar',
+                        startMinutes: 1170, // 19:30 (despues de endHour=18)
+                        endMinutes: 1320, // 22:00
+                      ),
+                    ]
+                  : const [],
+            ),
+          ],
+        );
+      });
+
+      final crowdedSnapshot = ScheduleSnapshot(
+        settings: sampleSnapshot.settings.copyWith(startHour: 8, endHour: 18),
+        subjects: subjects,
+        drafts: [
+          DraftModel(
+            id: 'draft-1',
+            name: 'Cargado',
+            sortOrder: 0,
+            selectedGroupIds: subjects.map((s) => s.groups.first.id).toList(),
+          ),
+        ],
+      );
+      final metrics = ScheduleCalculator.calculateMetrics(crowdedSnapshot);
+
+      final bytes = await SchedulePdfGenerator.buildSchedulePdfBytes(
+        crowdedSnapshot,
+        metrics,
+        themeOverride: theme,
+      );
+
+      expect(bytes.length, greaterThan(1000));
+      expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
+    });
   });
 }

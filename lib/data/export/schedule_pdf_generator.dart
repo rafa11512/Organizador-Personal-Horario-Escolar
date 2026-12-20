@@ -216,14 +216,17 @@ class SchedulePdfGenerator {
                               ),
                             ),
                           ),
-                          child: pw.Stack(
-                            children: _buildPdfDayBlocks(
-                              day: activeDays[dIdx],
-                              dayWidth: dayWidth,
-                              startHour: startHour,
-                              hourHeight: hourHeight,
-                              selectedPairs: selectedPairs,
-                              collidingGroupIds: metrics.collidingGroupIds,
+                          child: pw.ClipRect(
+                            child: pw.Stack(
+                              children: _buildPdfDayBlocks(
+                                day: activeDays[dIdx],
+                                dayWidth: dayWidth,
+                                startHour: startHour,
+                                endHour: endHour,
+                                hourHeight: hourHeight,
+                                selectedPairs: selectedPairs,
+                                collidingGroupIds: metrics.collidingGroupIds,
+                              ),
                             ),
                           ),
                         ),
@@ -330,6 +333,7 @@ class SchedulePdfGenerator {
     required String day,
     required double dayWidth,
     required int startHour,
+    required int endHour,
     required double hourHeight,
     required List<({SubjectModel subject, SubjectGroupModel group})>
         selectedPairs,
@@ -341,32 +345,37 @@ class SchedulePdfGenerator {
       collidingGroupIds: collidingGroupIds,
     );
 
-    final baseline = startHour * 60;
-    final pxPerMin = hourHeight / 60.0;
     final widgets = <pw.Widget>[];
 
     for (final placed in placedSlots) {
-      final top = (placed.slot.startMinutes - baseline) * pxPerMin;
-      final height =
-          (placed.slot.durationMinutes * pxPerMin).clamp(14.0, 600.0);
-      if (top + height <= 0) continue;
-
-      final colWidth = dayWidth / placed.totalColumns;
-      final left = placed.columnIndex * colWidth;
+      final bounds = TimetableLayoutEngine.computeBlockBounds(
+        placed: placed,
+        columnWidth: dayWidth,
+        startHour: startHour,
+        endHour: endHour,
+        hourHeight: hourHeight,
+        horizontalInset: 1.5,
+        verticalGap: 1.5,
+        minBlockHeight: 14.0,
+        minVisibleHeight: 6.0,
+        minBlockWidth: 12.0,
+      );
+      if (bounds == null) continue;
 
       final bgColor = _toPdfColor(placed.subject.colorHex);
       final textColor = _contrastPdfText(placed.subject.colorHex);
       final startStr =
           TimeUtils.formatMinutesToTime(placed.slot.startMinutes);
       final endStr = TimeUtils.formatMinutesToTime(placed.slot.endMinutes);
+      final visibleHeight = bounds.height;
 
       widgets.add(
         pw.Positioned(
-          top: top < 0 ? 0 : top,
-          left: left + 1.5,
+          top: bounds.top,
+          left: bounds.left,
           child: pw.Container(
-            width: (colWidth - 3).clamp(12.0, 600.0),
-            height: (top < 0 ? height + top : height) - 1.5,
+            width: bounds.width,
+            height: visibleHeight,
             padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             decoration: pw.BoxDecoration(
               color: bgColor,
@@ -375,30 +384,34 @@ class SchedulePdfGenerator {
                   ? pw.Border.all(color: PdfColor.fromHex('#dc2626'), width: 1.4)
                   : null,
             ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  placed.subject.name,
-                  maxLines: 1,
-                  style: pw.TextStyle(
-                    fontSize: 7.5,
-                    fontWeight: pw.FontWeight.bold,
-                    color: textColor,
-                  ),
-                ),
-                pw.Text(
-                  '$startStr-$endStr | Gpo ${placed.group.groupCode}',
-                  maxLines: 1,
-                  style: pw.TextStyle(fontSize: 6.5, color: textColor),
-                ),
-                if (height >= 28 && placed.group.classroom.isNotEmpty)
+            child: pw.ClipRect(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
                   pw.Text(
-                    placed.group.classroom,
+                    placed.subject.name,
                     maxLines: 1,
-                    style: pw.TextStyle(fontSize: 6.2, color: textColor),
+                    style: pw.TextStyle(
+                      fontSize: 7.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: textColor,
+                    ),
                   ),
-              ],
+                  if (visibleHeight >= 18)
+                    pw.Text(
+                      '$startStr-$endStr | Gpo ${placed.group.groupCode}',
+                      maxLines: 1,
+                      style: pw.TextStyle(fontSize: 6.5, color: textColor),
+                    ),
+                  if (visibleHeight >= 28 &&
+                      placed.group.classroom.isNotEmpty)
+                    pw.Text(
+                      placed.group.classroom,
+                      maxLines: 1,
+                      style: pw.TextStyle(fontSize: 6.2, color: textColor),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -424,10 +437,11 @@ class SchedulePdfGenerator {
 
     return pw.Container(
       constraints: pw.BoxConstraints(maxHeight: maxHeight),
-      child: pw.Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: selectedEntries.map((entry) {
+      child: pw.ClipRect(
+        child: pw.Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: selectedEntries.map((entry) {
           final prof = entry.group.professor.isEmpty
               ? ''
               : ' - ${entry.group.professor}';
@@ -464,6 +478,7 @@ class SchedulePdfGenerator {
             ),
           );
         }).toList(growable: false),
+        ),
       ),
     );
   }

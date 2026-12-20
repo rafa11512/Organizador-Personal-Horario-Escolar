@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:horario_escolar/data/backup/json_backup_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -24,15 +25,24 @@ class BackupIoService {
 
   /// Abre el selector nativo del sistema para elegir un archivo `.json` y leerlo.
   Future<String?> pickJsonContent() async {
+    // En Android/iOS varios proveedores reportan `.json` como `text/plain` o
+    // `application/octet-stream`; usar `FileType.any` evita que aparezcan deshabilitados.
+    final isMobile = Platform.isAndroid || Platform.isIOS;
     final picked = await FilePicker.pickFile(
       dialogTitle: 'Seleccionar copia de seguridad JSON',
-      type: FileType.custom,
-      allowedExtensions: const ['json'],
+      type: isMobile ? FileType.any : FileType.custom,
+      allowedExtensions: isMobile ? null : const ['json'],
     );
     if (picked == null) return null;
 
     final bytes = await picked.readAsBytes();
-    return utf8.decode(bytes);
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw const BackupFormatException(
+        'El archivo seleccionado no contiene texto JSON valido (UTF-8).',
+      );
+    }
   }
 
   /// Guarda una copia `.json` usando el dialogo del sistema (o compartir en movil).

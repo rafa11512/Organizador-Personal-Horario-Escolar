@@ -627,18 +627,20 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                 const SizedBox(height: 6),
                 for (var i = 0; i < _draftSlots.length; i++)
                   Padding(
+                    key: ObjectKey(_draftSlots[i]),
                     padding: const EdgeInsets.only(bottom: 8),
                     child: LayoutBuilder(
                       builder: (slotCtx, slotConstraints) {
-                        final isNarrow = slotConstraints.maxWidth < 360;
+                        final isNarrow = slotConstraints.maxWidth < 400;
                         final dayDropdown = DropdownButtonFormField<String>(
                           initialValue: _draftSlots[i].day,
                           isDense: true,
+                          isExpanded: true,
                           items: AppConstants.allDays
                               .map(
                                 (d) => DropdownMenuItem(
                                   value: d,
-                                  child: Text(d),
+                                  child: Text(d, overflow: TextOverflow.ellipsis),
                                 ),
                               )
                               .toList(growable: false),
@@ -660,9 +662,12 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                               });
                             }
                           },
-                          child: Text(
-                            TimeUtils.formatMinutesToTime(
-                              _draftSlots[i].startMinutes,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              TimeUtils.formatMinutesToTime(
+                                _draftSlots[i].startMinutes,
+                              ),
                             ),
                           ),
                         );
@@ -678,9 +683,12 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                               });
                             }
                           },
-                          child: Text(
-                            TimeUtils.formatMinutesToTime(
-                              _draftSlots[i].endMinutes,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              TimeUtils.formatMinutesToTime(
+                                _draftSlots[i].endMinutes,
+                              ),
                             ),
                           ),
                         );
@@ -736,7 +744,7 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
 
                         return Row(
                           children: [
-                            SizedBox(width: 86, child: dayDropdown),
+                            SizedBox(width: 112, child: dayDropdown),
                             const SizedBox(width: 6),
                             Expanded(child: startBtn),
                             const Padding(

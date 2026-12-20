@@ -106,5 +106,13 @@ void main() {
       expect(snapshot.drafts, hasLength(1));
       expect(snapshot.selectedGroupIds, ['grp-1']);
     });
+
+    test('importa JSON con BOM UTF-8 generado por editores de Windows', () async {
+      final rawSeed = await File('assets/initial_data.json').readAsString();
+      final withBom = '\uFEFF$rawSeed';
+      final snapshot = JsonBackupService.parseAndValidate(withBom);
+      expect(snapshot.subjects, hasLength(1));
+      expect(snapshot.settings.term, 'Semestre de Ejemplo');
+    });
   });
 }

@@ -157,5 +157,68 @@ void main() {
       expect(resetSnapshot.settings.term, '2026-2');
       expect(resetSnapshot.settings.theme, 'light');
     });
+
+    test('upsertGroup evita colision de PK al eliminar primer bloque y agregar nuevo', () async {
+      await repo.ensureInitialized(seedJson: seedJson);
+
+      final subId = await repo.upsertSubject(
+        code: 'PRU-101',
+        name: 'Pruebas',
+        colorHex: '#0ea5e9',
+        credits: 4,
+        hoursPerWeek: 4,
+      );
+
+      final grpId = await repo.upsertGroup(
+        subjectId: subId,
+        groupCode: 'A',
+        classroom: 'A-1',
+        professor: 'Prof Test',
+        professorRating: 4.5,
+        professorDifficulty: 'Media',
+        tags: const [],
+        review: '',
+        schedule: const [
+          ScheduleSlotModel(id: '', day: 'Lun', startMinutes: 480, endMinutes: 540),
+          ScheduleSlotModel(id: '', day: 'Mie', startMinutes: 480, endMinutes: 540),
+        ],
+      );
+
+      var snap = await repo.loadSnapshot();
+      final savedGroup = snap.subjects
+          .firstWhere((s) => s.id == subId)
+          .groups
+          .firstWhere((g) => g.id == grpId);
+      final secondSlot = savedGroup.schedule[1];
+
+      // Simular borrar el primer bloque (index 0) y agregar un bloque nuevo sin id (index 1)
+      await repo.upsertGroup(
+        id: grpId,
+        subjectId: subId,
+        groupCode: 'A',
+        classroom: 'A-1',
+        professor: 'Prof Test',
+        professorRating: 4.5,
+        professorDifficulty: 'Media',
+        tags: const [],
+        review: '',
+        schedule: [
+          secondSlot,
+          const ScheduleSlotModel(
+            id: '',
+            day: 'Vie',
+            startMinutes: 600,
+            endMinutes: 720,
+          ),
+        ],
+      );
+
+      snap = await repo.loadSnapshot();
+      final updatedGroup = snap.subjects
+          .firstWhere((s) => s.id == subId)
+          .groups
+          .firstWhere((g) => g.id == grpId);
+      expect(updatedGroup.schedule.map((s) => s.day).toList(), ['Mie', 'Vie']);
+    });
   });
 }

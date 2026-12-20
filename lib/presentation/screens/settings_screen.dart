@@ -122,6 +122,27 @@ class _SettingsBody extends ConsumerStatefulWidget {
 
 class _SettingsBodyState extends ConsumerState<_SettingsBody> {
   late TextEditingController _termCtrl;
+  String? _noticeMessage;
+  bool _noticeIsError = false;
+
+  void _showNotice(String message, {bool isError = false}) {
+    setState(() {
+      _noticeMessage = message;
+      _noticeIsError = isError;
+    });
+  }
+
+  Future<void> _applyTerm(String raw) async {
+    final nextTerm = raw.trim();
+    if (nextTerm.isEmpty) {
+      _showNotice('El nombre del periodo no puede quedar vacio.', isError: true);
+      return;
+    }
+    final repo = await ref.read(scheduleRepositoryProvider.future);
+    await repo.updateSettings(term: nextTerm);
+    if (!mounted) return;
+    _showNotice('Periodo actualizado.');
+  }
 
   @override
   void initState() {
@@ -171,6 +192,52 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
           'Personaliza las preferencias visuales y funcionales de tu organizador.',
           style: TextStyle(fontSize: 13, color: palette.textMuted),
         ),
+        if (_noticeMessage != null) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _noticeIsError
+                  ? palette.dangerLight
+                  : palette.accentLight,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _noticeIsError
+                    ? palette.dangerBorder
+                    : palette.accentPrimary,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _noticeIsError
+                      ? Icons.warning_amber_rounded
+                      : Icons.check_circle_outline,
+                  size: 18,
+                  color: _noticeIsError
+                      ? palette.danger
+                      : palette.accentPrimary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _noticeMessage!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: palette.textMain,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Ocultar aviso',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => setState(() => _noticeMessage = null),
+                  icon: const Icon(Icons.close, size: 16),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         _SettingsSectionCard(
           title: 'Periodo / Semestre',
@@ -184,32 +251,12 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                     labelText: 'Nombre del periodo',
                     isDense: true,
                   ),
-                  onSubmitted: (value) async {
-                    final nextTerm = value.trim();
-                    if (nextTerm.isEmpty) return;
-                    final repo =
-                        await ref.read(scheduleRepositoryProvider.future);
-                    await repo.updateSettings(term: nextTerm);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Periodo actualizado.')),
-                    );
-                  },
+                  onSubmitted: _applyTerm,
                 ),
               ),
               const SizedBox(width: 10),
               FilledButton(
-                onPressed: () async {
-                  final nextTerm = _termCtrl.text.trim();
-                  if (nextTerm.isEmpty) return;
-                  final repo =
-                      await ref.read(scheduleRepositoryProvider.future);
-                  await repo.updateSettings(term: nextTerm);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Periodo actualizado.')),
-                  );
-                },
+                onPressed: () => _applyTerm(_termCtrl.text),
                 child: const Text('Aplicar'),
               ),
             ],
@@ -233,10 +280,9 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                     updated.add(day);
                   } else {
                     if (updated.length <= 1) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Debe quedar al menos un dia visible.'),
-                        ),
+                      _showNotice(
+                        'Debe quedar al menos un dia visible.',
+                        isError: true,
                       );
                       return;
                     }
@@ -248,6 +294,9 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                   final repo =
                       await ref.read(scheduleRepositoryProvider.future);
                   await repo.updateSettings(activeDays: ordered);
+                  if (mounted && _noticeMessage != null) {
+                    setState(() => _noticeMessage = null);
+                  }
                 },
               );
             }).toList(growable: false),
@@ -261,71 +310,45 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
             spacing: 16,
             runSpacing: 10,
             children: [
-              SizedBox(
-                width: 160,
-                child: DropdownButtonFormField<int>(
-                  initialValue: settings.startHour,
-                  decoration: const InputDecoration(
-                    labelText: 'Hora de Inicio',
-                    isDense: true,
-                  ),
-                  items: List.generate(
-                    24,
-                    (h) => DropdownMenuItem(
-                      value: h,
-                      child: Text('${h.toString().padLeft(2, '0')}:00'),
-                    ),
-                  ),
-                  onChanged: (start) async {
-                    if (start == null) return;
-                    if (start > settings.endHour) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'La hora de inicio debe ser menor o igual a la de fin.',
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-                    final repo =
-                        await ref.read(scheduleRepositoryProvider.future);
-                    await repo.updateSettings(startHour: start);
-                  },
-                ),
+              _HourDropdown(
+                label: 'Hora de Inicio',
+                value: settings.startHour,
+                palette: palette,
+                onChanged: (start) async {
+                  if (start > settings.endHour) {
+                    _showNotice(
+                      'La hora de inicio debe ser menor o igual a la de fin.',
+                      isError: true,
+                    );
+                    return;
+                  }
+                  final repo =
+                      await ref.read(scheduleRepositoryProvider.future);
+                  await repo.updateSettings(startHour: start);
+                  if (mounted && _noticeMessage != null) {
+                    setState(() => _noticeMessage = null);
+                  }
+                },
               ),
-              SizedBox(
-                width: 160,
-                child: DropdownButtonFormField<int>(
-                  initialValue: settings.endHour,
-                  decoration: const InputDecoration(
-                    labelText: 'Hora de Fin',
-                    isDense: true,
-                  ),
-                  items: List.generate(
-                    24,
-                    (h) => DropdownMenuItem(
-                      value: h,
-                      child: Text('${h.toString().padLeft(2, '0')}:00'),
-                    ),
-                  ),
-                  onChanged: (end) async {
-                    if (end == null) return;
-                    if (end < settings.startHour) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'La hora de fin debe ser mayor o igual a la de inicio.',
-                          ),
-                        ),
-                      );
-                      return;
-                    }
-                    final repo =
-                        await ref.read(scheduleRepositoryProvider.future);
-                    await repo.updateSettings(endHour: end);
-                  },
-                ),
+              _HourDropdown(
+                label: 'Hora de Fin',
+                value: settings.endHour,
+                palette: palette,
+                onChanged: (end) async {
+                  if (end < settings.startHour) {
+                    _showNotice(
+                      'La hora de fin debe ser mayor o igual a la de inicio.',
+                      isError: true,
+                    );
+                    return;
+                  }
+                  final repo =
+                      await ref.read(scheduleRepositoryProvider.future);
+                  await repo.updateSettings(endHour: end);
+                  if (mounted && _noticeMessage != null) {
+                    setState(() => _noticeMessage = null);
+                  }
+                },
               ),
             ],
           ),
@@ -578,6 +601,51 @@ class _SettingsSectionCard extends StatelessWidget {
           const SizedBox(height: 12),
           child,
         ],
+      ),
+    );
+  }
+}
+
+class _HourDropdown extends StatelessWidget {
+  const _HourDropdown({
+    required this.label,
+    required this.value,
+    required this.palette,
+    required this.onChanged,
+  });
+
+  final String label;
+  final int value;
+  final AppPalette palette;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 160,
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<int>(
+            value: value.clamp(0, 23),
+            isDense: true,
+            isExpanded: true,
+            dropdownColor: palette.bgCard,
+            items: List.generate(
+              24,
+              (h) => DropdownMenuItem<int>(
+                value: h,
+                child: Text('${h.toString().padLeft(2, '0')}:00'),
+              ),
+            ),
+            onChanged: (selected) {
+              if (selected != null) onChanged(selected);
+            },
+          ),
+        ),
       ),
     );
   }

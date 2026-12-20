@@ -91,9 +91,11 @@ class JsonBackupService {
 
   /// Valida y convierte un JSON de respaldo (v1 o v2) a [ScheduleSnapshot].
   static ScheduleSnapshot parseAndValidate(String rawJson) {
+    final normalizedJson =
+        rawJson.startsWith('\uFEFF') ? rawJson.substring(1) : rawJson;
     final Object? decoded;
     try {
-      decoded = jsonDecode(rawJson);
+      decoded = jsonDecode(normalizedJson);
     } on FormatException catch (err) {
       throw BackupFormatException('El archivo no es un JSON valido: ${err.message}');
     }

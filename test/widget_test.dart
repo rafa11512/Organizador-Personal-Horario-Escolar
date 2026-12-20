@@ -10,6 +10,7 @@ import 'package:horario_escolar/data/database/app_database.dart';
 import 'package:horario_escolar/data/database/database_path_resolver.dart';
 import 'package:horario_escolar/data/export/export_delivery_service.dart';
 import 'package:horario_escolar/data/repositories/schedule_repository.dart';
+import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/main.dart';
 import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
@@ -254,6 +255,112 @@ void main() {
       await tester.tap(find.text('Acerca de'));
       await settleAsync(tester);
       expect(find.text('Rafael Piedra Sanchez'), findsOneWidget);
+
+      await disposeTestApp(tester, env.db);
+    },
+  );
+
+  testWidgets(
+    'Regresion: bloques al borde del rango, escalado de texto, eliminacion de bloque y validacion de rango horario',
+    (WidgetTester tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final env = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(1280, 800),
+      );
+
+      // Insertar bloque que termina apenas 2 min dentro de startHour (07:02 con startHour=7)
+      await env.repo.updateSettings(startHour: 7, endHour: 18);
+      final subId = await env.repo.upsertSubject(
+        code: 'EDGE-1',
+        name: 'Clase Temprana y Tardia',
+        colorHex: '#10b981',
+        credits: 4,
+        hoursPerWeek: 4,
+      );
+      final grpId = await env.repo.upsertGroup(
+        subjectId: subId,
+        groupCode: 'Z',
+        classroom: 'Lab 1',
+        professor: 'Prof Borde',
+        professorRating: 4.0,
+        professorDifficulty: 'Media',
+        tags: const [],
+        review: '',
+        schedule: const [
+          ScheduleSlotModel(
+            id: '',
+            day: 'Mar',
+            startMinutes: 400, // 06:40
+            endMinutes: 422, // 07:02 (solo 2 min visibles)
+          ),
+          ScheduleSlotModel(
+            id: '',
+            day: 'Jue',
+            startMinutes: 1110, // 18:30
+            endMinutes: 1260, // 21:00 (desborda fin de grilla)
+          ),
+        ],
+      );
+      await env.repo.toggleGroupInActiveDraft(grpId);
+      await settleAsync(tester);
+
+      // Abrir SettingsDialog y probar rechazo de rango invalido sin desincronizar selector
+      await tester.tap(find.text('Configuracion'));
+      await settleAsync(tester);
+      final startHourInDialog = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('07:00'),
+      );
+      await tester.ensureVisible(startHourInDialog);
+      await tester.tap(startHourInDialog);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('22:00'),
+        150,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(find.text('22:00').last);
+      await settleAsync(tester);
+
+      expect(
+        find.text('La hora de inicio debe ser menor o igual a la de fin.'),
+        findsOneWidget,
+      );
+      expect(startHourInDialog, findsOneWidget);
+      await tester.tap(find.text('Cerrar'));
+      await settleAsync(tester);
+
+      // Ir a Gestor de Materias, abrir grupo con 2 bloques (Mar, Jue), eliminar el primero y verificar que queda Jue
+      await tester.tap(find.text('Gestor de Materias'));
+      await settleAsync(tester);
+      final editGroupButtons = find.byTooltip('Editar grupo');
+      await tester.ensureVisible(editGroupButtons.last);
+      await tester.tap(editGroupButtons.last);
+      await tester.pumpAndSettle();
+
+      final dialogDeleteIcons = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byIcon(Icons.delete_outline),
+      );
+      expect(dialogDeleteIcons, findsNWidgets(2));
+      await tester.ensureVisible(dialogDeleteIcons.first);
+      await tester.tap(dialogDeleteIcons.first);
+      await tester.pumpAndSettle();
+
+      // El bloque restante debe mostrar 'Jue', no el 'Mar' eliminado
+      expect(
+        find.descendant(of: find.byType(AlertDialog), matching: find.text('Jue')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(AlertDialog), matching: find.text('Mar')),
+        findsNothing,
+      );
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
 
       await disposeTestApp(tester, env.db);
     },

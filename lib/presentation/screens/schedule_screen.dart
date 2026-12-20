@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/core/utils/time_utils.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
@@ -29,7 +30,9 @@ class ScheduleScreen extends ConsumerWidget {
     final palette = AppPalette.of(context);
     final zoom = ref.watch(scheduleZoomProvider);
     final mobileDayMode = ref.watch(mobileDayViewModeProvider);
-    final activeDays = snapshot.settings.activeDays;
+    final activeDays = snapshot.settings.activeDays.isEmpty
+        ? AppConstants.defaultActiveDays
+        : snapshot.settings.activeDays;
     final selectedDayRaw = ref.watch(selectedMobileDayProvider);
     final selectedDay =
         activeDays.contains(selectedDayRaw) ? selectedDayRaw : activeDays.first;
@@ -728,7 +731,9 @@ class _WeeklyTimetableGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    final activeDays = snapshot.settings.activeDays;
+    final activeDays = snapshot.settings.activeDays.isEmpty
+        ? AppConstants.defaultActiveDays
+        : snapshot.settings.activeDays;
     final startHour = snapshot.settings.startHour;
     final endHour = snapshot.settings.endHour < startHour
         ? startHour
@@ -877,6 +882,7 @@ class _WeeklyTimetableGrid extends StatelessWidget {
                                 day: activeDays[dIdx],
                                 width: dayWidth,
                                 startHour: startHour,
+                                endHour: endHour,
                                 hourHeight: hourHeight,
                                 gridStyle: gridStyle,
                                 selectedEntries: selectedEntries,
@@ -903,6 +909,7 @@ class _DayColumnOverlay extends StatelessWidget {
     required this.day,
     required this.width,
     required this.startHour,
+    required this.endHour,
     required this.hourHeight,
     required this.gridStyle,
     required this.selectedEntries,
@@ -913,6 +920,7 @@ class _DayColumnOverlay extends StatelessWidget {
   final String day;
   final double width;
   final int startHour;
+  final int endHour;
   final double hourHeight;
   final String gridStyle;
   final List<({SubjectModel subject, SubjectGroupModel group})> selectedEntries;
@@ -928,9 +936,6 @@ class _DayColumnOverlay extends StatelessWidget {
       collidingGroupIds: collidingGroupIds,
     );
 
-    final startMinuteBaseline = startHour * 60;
-    final pixelsPerMinute = hourHeight / 60.0;
-
     return ClipRect(
       child: Container(
         decoration: BoxDecoration(
@@ -945,8 +950,7 @@ class _DayColumnOverlay extends StatelessWidget {
         child: Stack(
           children: [
             for (final placed in placedSlots)
-              _buildPositionedBlock(context, palette, placed,
-                  startMinuteBaseline, pixelsPerMinute),
+              _buildPositionedBlock(context, palette, placed),
           ],
         ),
       ),
@@ -957,16 +961,16 @@ class _DayColumnOverlay extends StatelessWidget {
     BuildContext context,
     AppPalette palette,
     PlacedScheduleSlot placed,
-    int baselineMinutes,
-    double pixelsPerMinute,
   ) {
-    final top = (placed.slot.startMinutes - baselineMinutes) * pixelsPerMinute;
-    final height =
-        (placed.slot.durationMinutes * pixelsPerMinute).clamp(24.0, 2000.0);
-    if (top + height <= 0) return const SizedBox.shrink();
-
-    final colWidth = width / placed.totalColumns;
-    final left = placed.columnIndex * colWidth;
+    final bounds = TimetableLayoutEngine.computeBlockBounds(
+      placed: placed,
+      columnWidth: width,
+      startHour: startHour,
+      endHour: endHour,
+      hourHeight: hourHeight,
+      minBlockWidth: 20.0,
+    );
+    if (bounds == null) return const SizedBox.shrink();
 
     final baseColor = parseHexColor(placed.subject.colorHex);
     final isGlass = gridStyle == 'glass';
@@ -980,19 +984,20 @@ class _DayColumnOverlay extends StatelessWidget {
 
     final startStr = TimeUtils.formatMinutesToTime(placed.slot.startMinutes);
     final endStr = TimeUtils.formatMinutesToTime(placed.slot.endMinutes);
+    final visibleHeight = bounds.height;
 
     return Positioned(
-      top: top < 0 ? 0 : top,
-      left: left + 2,
-      width: (colWidth - 4).clamp(20.0, 2000.0),
-      height: (top < 0 ? height + top : height) - 2,
+      top: bounds.top,
+      left: bounds.left,
+      width: bounds.width,
+      height: visibleHeight,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(radius),
           onTap: () => onTapSlot(placed),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               color: fillColor,
               borderRadius: BorderRadius.circular(radius),
@@ -1015,51 +1020,56 @@ class _DayColumnOverlay extends StatelessWidget {
                   : null,
             ),
             child: ClipRect(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          placed.subject.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: textColor,
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            placed.subject.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: textColor,
+                            ),
                           ),
                         ),
-                      ),
-                      if (placed.hasCollision)
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 13,
-                          color: textColor,
+                        if (placed.hasCollision)
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 13,
+                            color: textColor,
+                          ),
+                      ],
+                    ),
+                    if (visibleHeight >= 32)
+                      Text(
+                        '$startStr-$endStr | Gpo ${placed.group.groupCode}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: textColor.withValues(alpha: 0.9),
                         ),
-                    ],
-                  ),
-                  Text(
-                    '$startStr-$endStr | Gpo ${placed.group.groupCode}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: textColor.withValues(alpha: 0.9),
-                    ),
-                  ),
-                  if (height >= 54 && placed.group.classroom.isNotEmpty)
-                    Text(
-                      placed.group.classroom,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: textColor.withValues(alpha: 0.85),
                       ),
-                    ),
-                ],
+                    if (visibleHeight >= 52 && placed.group.classroom.isNotEmpty)
+                      Text(
+                        placed.group.classroom,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: textColor.withValues(alpha: 0.85),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
