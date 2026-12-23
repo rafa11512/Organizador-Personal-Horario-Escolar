@@ -39,7 +39,8 @@ class ScheduleRepository {
 
     await _db.transaction(() async {
       var activeDraftId = existingSettings?.activeDraftId;
-      if (existingDrafts.isEmpty) {
+      final draftsAfterCheck = await _db.select(_db.drafts).get();
+      if (draftsAfterCheck.isEmpty) {
         activeDraftId = 'draft-1';
         await _db.into(_db.drafts).insert(
               DraftsCompanion.insert(
@@ -48,8 +49,9 @@ class ScheduleRepository {
                 sortOrder: const Value(0),
               ),
             );
-      } else {
-        activeDraftId ??= existingDrafts.first.id;
+      } else if (activeDraftId == null ||
+          !draftsAfterCheck.any((d) => d.id == activeDraftId)) {
+        activeDraftId = draftsAfterCheck.first.id;
       }
 
       if (existingSettings == null) {
@@ -65,6 +67,11 @@ class ScheduleRepository {
                 activeDraftId: Value(activeDraftId),
               ),
             );
+      } else if (existingSettings.activeDraftId != activeDraftId) {
+        await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
+            .write(
+          AppSettingsTableCompanion(activeDraftId: Value(activeDraftId)),
+        );
       }
     });
   }
@@ -363,6 +370,9 @@ class ScheduleRepository {
         ? id.trim()
         : 'sub-${_uuid.v4()}';
 
+    final safeCredits = credits < 0 ? 0 : credits;
+    final safeHours = hoursPerWeek < 0 ? 0 : hoursPerWeek;
+
     await _db.transaction(() async {
       final existing = await (_db.select(_db.subjects)
             ..where((t) => t.id.equals(subjectId)))
@@ -375,8 +385,8 @@ class ScheduleRepository {
             code: Value(code.trim()),
             name: Value(name.trim()),
             colorHex: Value(colorHex.trim()),
-            credits: Value(credits),
-            hoursPerWeek: Value(hoursPerWeek),
+            credits: Value(safeCredits),
+            hoursPerWeek: Value(safeHours),
           ),
         );
       } else {
@@ -387,8 +397,8 @@ class ScheduleRepository {
                 code: code.trim(),
                 name: name.trim(),
                 colorHex: colorHex.trim(),
-                credits: credits,
-                hoursPerWeek: hoursPerWeek,
+                credits: safeCredits,
+                hoursPerWeek: safeHours,
                 sortOrder: Value(count.length),
               ),
             );
@@ -515,16 +525,36 @@ class ScheduleRepository {
   /// Activa o desactiva un grupo en el borrador actualmente seleccionado.
   Future<void> toggleGroupInActiveDraft(String groupId) {
     return _db.transaction(() async {
+      final groupExists = await (_db.select(_db.subjectGroups)
+            ..where((t) => t.id.equals(groupId)))
+          .getSingleOrNull();
+      if (groupExists == null) return;
+
       final settings = await (_db.select(_db.appSettingsTable)
             ..where((t) => t.id.equals(1)))
           .getSingleOrNull();
-      final activeDraftId = settings?.activeDraftId;
-      if (activeDraftId == null) return;
+      var activeDraftId = settings?.activeDraftId;
+      final drafts = await (_db.select(_db.drafts)
+            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+          .get();
+      if (drafts.isEmpty) return;
 
+      if (activeDraftId == null || !drafts.any((d) => d.id == activeDraftId)) {
+        activeDraftId = drafts.first.id;
+        if (settings != null) {
+          await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
+              .write(
+            AppSettingsTableCompanion(activeDraftId: Value(activeDraftId)),
+          );
+        }
+      }
+
+      final resolvedDraftId = activeDraftId;
       final existing = await (_db.select(_db.draftSelections)
             ..where(
               (t) =>
-                  t.draftId.equals(activeDraftId) & t.groupId.equals(groupId),
+                  t.draftId.equals(resolvedDraftId) &
+                  t.groupId.equals(groupId),
             ))
           .getSingleOrNull();
 
@@ -532,13 +562,14 @@ class ScheduleRepository {
         await (_db.delete(_db.draftSelections)
               ..where(
                 (t) =>
-                    t.draftId.equals(activeDraftId) & t.groupId.equals(groupId),
+                    t.draftId.equals(resolvedDraftId) &
+                    t.groupId.equals(groupId),
               ))
             .go();
       } else {
         await _db.into(_db.draftSelections).insert(
               DraftSelectionsCompanion.insert(
-                draftId: activeDraftId,
+                draftId: resolvedDraftId,
                 groupId: groupId,
               ),
             );
@@ -625,9 +656,11 @@ class ScheduleRepository {
   }
 
   /// Renombra un borrador existente.
-  Future<void> renameDraft({required String draftId, required String newName}) {
-    return (_db.update(_db.drafts)..where((t) => t.id.equals(draftId))).write(
-      DraftsCompanion(name: Value(newName.trim())),
+  Future<void> renameDraft({required String draftId, required String newName}) async {
+    final trimmed = newName.trim();
+    if (trimmed.isEmpty) return;
+    await (_db.update(_db.drafts)..where((t) => t.id.equals(draftId))).write(
+      DraftsCompanion(name: Value(trimmed)),
     );
   }
 

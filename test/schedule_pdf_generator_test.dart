@@ -157,6 +157,26 @@ void main() {
 
       expect(bytes.length, greaterThan(1000));
       expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
+
+      final catalogSnapshot = ScheduleSnapshot(
+        settings: crowdedSnapshot.settings.copyWith(
+          term: 'Semestre Extendido de Ingenieria en Sistemas Computacionales',
+        ),
+        subjects: [
+          crowdedSnapshot.subjects.first.copyWith(
+            name:
+                'Desarrollo Avanzado de Aplicaciones Multiplataforma y Arquitectura Limpia',
+          ),
+          ...crowdedSnapshot.subjects.skip(1),
+        ],
+        drafts: crowdedSnapshot.drafts,
+      );
+      final catalogBytes = await SchedulePdfGenerator.buildCatalogReportPdfBytes(
+        catalogSnapshot,
+        themeOverride: theme,
+      );
+      expect(catalogBytes.length, greaterThan(1000));
+      expect(ascii.decode(catalogBytes.take(5).toList()), '%PDF-');
     });
   });
 }

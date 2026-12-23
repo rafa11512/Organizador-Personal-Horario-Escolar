@@ -224,9 +224,9 @@ class AppShell extends ConsumerWidget {
           ),
           const SizedBox(width: 10),
           Flexible(
-            child: RichText(
+            child: Text.rich(
               overflow: TextOverflow.ellipsis,
-              text: TextSpan(
+              TextSpan(
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,

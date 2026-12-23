@@ -252,8 +252,8 @@ class _DetailLine extends StatelessWidget {
     final palette = AppPalette.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
-      child: RichText(
-        text: TextSpan(
+      child: Text.rich(
+        TextSpan(
           style: TextStyle(fontSize: 13.5, color: palette.textMain),
           children: [
             TextSpan(
@@ -327,8 +327,8 @@ class _ScheduleToolbar extends ConsumerWidget {
               ),
               const SizedBox(width: 4),
               // Selector y acciones de borradores
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 200),
+              SizedBox(
+                width: 210,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
@@ -340,6 +340,7 @@ class _ScheduleToolbar extends ConsumerWidget {
                     child: DropdownButton<String>(
                       value: activeDraft?.id,
                       isDense: true,
+                      isExpanded: true,
                       dropdownColor: palette.bgCard,
                       items: snapshot.drafts
                           .map(
@@ -1132,6 +1133,14 @@ class _CreateDraftDialogState extends State<_CreateDraftDialog> {
               labelText: 'Nombre del borrador',
               hintText: 'Ej. Opcion B o Turno Matutino',
             ),
+            onSubmitted: (_) {
+              final trimmed = _controller.text.trim();
+              if (trimmed.isEmpty) return;
+              Navigator.of(context).pop((
+                name: trimmed,
+                copyCurrent: _copyCurrent,
+              ));
+            },
           ),
           const SizedBox(height: 12),
           CheckboxListTile(
@@ -1193,6 +1202,11 @@ class _RenameDraftDialogState extends State<_RenameDraftDialog> {
         controller: _controller,
         autofocus: true,
         decoration: const InputDecoration(labelText: 'Nuevo nombre'),
+        onSubmitted: (_) {
+          final trimmed = _controller.text.trim();
+          if (trimmed.isEmpty) return;
+          Navigator.of(context).pop(trimmed);
+        },
       ),
       actions: [
         TextButton(

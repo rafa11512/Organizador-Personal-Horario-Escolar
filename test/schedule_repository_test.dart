@@ -220,5 +220,29 @@ void main() {
           .firstWhere((g) => g.id == grpId);
       expect(updatedGroup.schedule.map((s) => s.day).toList(), ['Mie', 'Vie']);
     });
+
+    test('ensureInitialized y toggleGroupInActiveDraft se recuperan de activeDraftId invalido e ignoran grupos inexistentes', () async {
+      await repo.ensureInitialized(seedJson: seedJson);
+
+      // Simular activeDraftId huerfano en app_settings
+      await db.customStatement(
+        "UPDATE app_settings_table SET active_draft_id = 'draft-inexistente' WHERE id = 1;",
+      );
+
+      await repo.ensureInitialized(seedJson: seedJson);
+      var snap = await repo.loadSnapshot();
+      expect(snap.settings.activeDraftId, 'draft-1');
+
+      // Simular activeDraftId nulo antes de alternar grupo existente e inexistente
+      await db.customStatement(
+        'UPDATE app_settings_table SET active_draft_id = NULL WHERE id = 1;',
+      );
+      await repo.toggleGroupInActiveDraft('grp-inexistente');
+      await repo.toggleGroupInActiveDraft('grp-demo-b');
+
+      snap = await repo.loadSnapshot();
+      expect(snap.settings.activeDraftId, 'draft-1');
+      expect(snap.selectedGroupIds, contains('grp-demo-b'));
+    });
   });
 }

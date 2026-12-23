@@ -305,6 +305,10 @@ void main() {
         ],
       );
       await env.repo.toggleGroupInActiveDraft(grpId);
+      await env.repo.createDraft(
+        name: 'Propuesta Extendida Turno Mixto',
+        copyCurrentSelection: true,
+      );
       await settleAsync(tester);
 
       // Abrir SettingsDialog y probar rechazo de rango invalido sin desincronizar selector

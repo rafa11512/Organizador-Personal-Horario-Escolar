@@ -266,28 +266,33 @@ class SchedulePdfGenerator {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            mainAxisAlignment: pw.MainAxisAlignment.center,
-            children: [
-              pw.Text(
-                'Horario Escolar - ${snapshot.settings.term}',
-                style: pw.TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: pw.FontWeight.bold,
-                  color: PdfColor.fromHex('#0f172a'),
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              mainAxisAlignment: pw.MainAxisAlignment.center,
+              children: [
+                pw.Text(
+                  'Horario Escolar - ${snapshot.settings.term}',
+                  maxLines: 1,
+                  style: pw.TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColor.fromHex('#0f172a'),
+                  ),
                 ),
-              ),
-              pw.SizedBox(height: 2),
-              pw.Text(
-                'Borrador: $draftName',
-                style: pw.TextStyle(
-                  fontSize: 9,
-                  color: PdfColor.fromHex('#475569'),
+                pw.SizedBox(height: 2),
+                pw.Text(
+                  'Borrador: $draftName',
+                  maxLines: 1,
+                  style: pw.TextStyle(
+                    fontSize: 9,
+                    color: PdfColor.fromHex('#475569'),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
+          pw.SizedBox(width: 10),
           pw.Wrap(
             spacing: 8,
             children: [
@@ -564,26 +569,31 @@ class SchedulePdfGenerator {
                     pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                       children: [
-                        pw.Row(
-                          children: [
-                            pw.Container(
-                              width: 10,
-                              height: 10,
-                              decoration: pw.BoxDecoration(
-                                color: _toPdfColor(subject.colorHex),
-                                shape: pw.BoxShape.circle,
+                        pw.Expanded(
+                          child: pw.Row(
+                            children: [
+                              pw.Container(
+                                width: 10,
+                                height: 10,
+                                decoration: pw.BoxDecoration(
+                                  color: _toPdfColor(subject.colorHex),
+                                  shape: pw.BoxShape.circle,
+                                ),
                               ),
-                            ),
-                            pw.SizedBox(width: 6),
-                            pw.Text(
-                              subject.name,
-                              style: pw.TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: pw.FontWeight.bold,
+                              pw.SizedBox(width: 6),
+                              pw.Expanded(
+                                child: pw.Text(
+                                  subject.name,
+                                  style: pw.TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: pw.FontWeight.bold,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
+                        pw.SizedBox(width: 8),
                         pw.Text(
                           '${subject.code.isEmpty ? "Sin clave" : subject.code} | ${subject.credits} cred. | ${subject.hoursPerWeek} hrs/sem',
                           style: pw.TextStyle(
