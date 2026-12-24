@@ -1,54 +1,261 @@
 {
-  "term": "Semestre de Ejemplo",
+  "version": 1,
+  "term": "Semestre Ago - Dic 2026",
   "theme": "dark",
-  "gridStyle": "glass",
+  "gridStyle": "default",
   "settings": {
     "startHour": 7,
     "endHour": 20,
     "activeDays": ["Lun", "Mar", "Mie", "Jue", "Vie"]
   },
-  "selectedGroupIds": ["grp-demo-a"],
+  "selectedGroupIds": [
+    "grp-calc-a",
+    "grp-ed-a",
+    "grp-bd-a",
+    "grp-fis-b",
+    "grp-red-a",
+    "grp-ing-a"
+  ],
   "activeDraftId": "draft-1",
   "drafts": [
     {
       "id": "draft-1",
-      "name": "Opción A",
-      "selectedGroupIds": ["grp-demo-a"]
+      "name": "Opcion A (Sin empalmes)",
+      "selectedGroupIds": [
+        "grp-calc-a",
+        "grp-ed-a",
+        "grp-bd-a",
+        "grp-fis-b",
+        "grp-red-a",
+        "grp-ing-a"
+      ]
+    },
+    {
+      "id": "draft-2",
+      "name": "Opcion B (Con empalmes)",
+      "selectedGroupIds": [
+        "grp-calc-a",
+        "grp-ed-a",
+        "grp-bd-b",
+        "grp-fis-a",
+        "grp-red-b",
+        "grp-ing-a"
+      ]
     }
   ],
   "subjects": [
     {
-      "id": "sub-demo-1",
-      "code": "DEMO-101",
-      "name": "Materia de Ejemplo",
+      "id": "sub-calc",
+      "code": "MAT-204",
+      "name": "Calculo Vectorial",
       "color": "#0ea5e9",
+      "credits": 5,
+      "hoursPerWeek": 5,
+      "groups": [
+        {
+          "id": "grp-calc-a",
+          "groupCode": "A",
+          "classroom": "Aula B-104",
+          "professor": "Prof. Alejandro Morales",
+          "professorRating": 4.8,
+          "professorDifficulty": "Media",
+          "tags": ["Claro", "Ejercicios"],
+          "review": "Explica paso a paso con ejemplos aplicados.",
+          "schedule": [
+            {"day": "Lun", "start": "07:00", "end": "09:00"},
+            {"day": "Mie", "start": "07:00", "end": "09:00"},
+            {"day": "Vie", "start": "08:00", "end": "09:00"}
+          ]
+        },
+        {
+          "id": "grp-calc-b",
+          "groupCode": "B",
+          "classroom": "Aula C-201",
+          "professor": "Prof. Carmen Vega",
+          "professorRating": 4.3,
+          "professorDifficulty": "Media",
+          "tags": ["Matutino", "Guias"],
+          "review": "Buen ritmo y examenes justos basados en tareas.",
+          "schedule": [
+            {"day": "Mar", "start": "09:00", "end": "11:00"},
+            {"day": "Jue", "start": "09:00", "end": "11:00"},
+            {"day": "Vie", "start": "11:00", "end": "12:00"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sub-ed",
+      "code": "ISC-301",
+      "name": "Estructuras de Datos",
+      "color": "#8b5cf6",
+      "credits": 5,
+      "hoursPerWeek": 5,
+      "groups": [
+        {
+          "id": "grp-ed-a",
+          "groupCode": "A",
+          "classroom": "Lab Computo 2",
+          "professor": "Dra. Sofia Navarro",
+          "professorRating": 5.0,
+          "professorDifficulty": "Alta",
+          "tags": ["Proyectos", "Retador"],
+          "review": "Excelente base algoritmica y practicas en laboratorio.",
+          "schedule": [
+            {"day": "Lun", "start": "09:00", "end": "11:00"},
+            {"day": "Mie", "start": "09:00", "end": "11:00"},
+            {"day": "Vie", "start": "09:00", "end": "10:00"}
+          ]
+        },
+        {
+          "id": "grp-ed-b",
+          "groupCode": "B",
+          "classroom": "Lab Computo 4",
+          "professor": "Ing. Diego Reyes",
+          "professorRating": 4.1,
+          "professorDifficulty": "Media",
+          "tags": ["Practico"],
+          "review": "Enfoque muy practico con codigo en clase.",
+          "schedule": [
+            {"day": "Mar", "start": "11:00", "end": "13:00"},
+            {"day": "Jue", "start": "11:00", "end": "13:00"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sub-bd",
+      "code": "ISC-305",
+      "name": "Bases de Datos",
+      "color": "#10b981",
       "credits": 5,
       "hoursPerWeek": 4,
       "groups": [
         {
-          "id": "grp-demo-a",
+          "id": "grp-bd-a",
           "groupCode": "A",
-          "classroom": "Aula 101",
-          "professor": "Profesor Genérico",
-          "professorRating": 4,
+          "classroom": "Aula D-12",
+          "professor": "Dr. Ricardo Dominguez",
+          "professorRating": 4.7,
           "professorDifficulty": "Media",
-          "tags": ["Demo", "Mañana"],
+          "tags": ["SQL", "Practico"],
+          "review": "Muy buen equilibrio entre teoria relacional y SQL.",
           "schedule": [
-            {"day": "Lun", "start": "10:00", "end": "12:00"},
-            {"day": "Mie", "start": "10:00", "end": "12:00"}
+            {"day": "Mar", "start": "07:00", "end": "09:00"},
+            {"day": "Jue", "start": "07:00", "end": "09:00"}
           ]
         },
         {
-          "id": "grp-demo-b",
+          "id": "grp-bd-b",
           "groupCode": "B",
-          "classroom": "Aula 202",
-          "professor": "Profesora Genérica",
-          "professorRating": 5,
-          "professorDifficulty": "Baja",
-          "tags": ["Tarde"],
+          "classroom": "Lab 1",
+          "professor": "Mtra. Elena Castro",
+          "professorRating": 4.5,
+          "professorDifficulty": "Media",
+          "tags": ["Equipo", "Empalme demo"],
+          "review": "Proyecto final con base de datos real.",
           "schedule": [
-            {"day": "Mar", "start": "16:00", "end": "18:00"},
-            {"day": "Jue", "start": "16:00", "end": "18:00"}
+            {"day": "Lun", "start": "09:30", "end": "11:30"},
+            {"day": "Mie", "start": "09:30", "end": "11:30"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sub-fis",
+      "code": "FIS-202",
+      "name": "Fisica Electromagnetica",
+      "color": "#f59e0b",
+      "credits": 4,
+      "hoursPerWeek": 4,
+      "groups": [
+        {
+          "id": "grp-fis-a",
+          "groupCode": "A",
+          "classroom": "Lab Fisica 1",
+          "professor": "Prof. Fernando Salinas",
+          "professorRating": 4.2,
+          "professorDifficulty": "Alta",
+          "tags": ["Laboratorio"],
+          "review": "Reportes semanales y examen parcial exigente.",
+          "schedule": [
+            {"day": "Mar", "start": "10:00", "end": "12:00"},
+            {"day": "Jue", "start": "10:00", "end": "12:00"}
+          ]
+        },
+        {
+          "id": "grp-fis-b",
+          "groupCode": "B",
+          "classroom": "Aula A-305",
+          "professor": "Prof. Fernando Salinas",
+          "professorRating": 4.2,
+          "professorDifficulty": "Media",
+          "tags": ["Vespertino"],
+          "review": "Horario comodo con sesiones bien estructuradas.",
+          "schedule": [
+            {"day": "Lun", "start": "13:00", "end": "15:00"},
+            {"day": "Mie", "start": "13:00", "end": "15:00"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sub-red",
+      "code": "ISC-310",
+      "name": "Redes de Computadoras",
+      "color": "#ef4444",
+      "credits": 4,
+      "hoursPerWeek": 4,
+      "groups": [
+        {
+          "id": "grp-red-a",
+          "groupCode": "A",
+          "classroom": "Lab Redes",
+          "professor": "Ing. Valeria Mendoza",
+          "professorRating": 4.6,
+          "professorDifficulty": "Media",
+          "tags": ["Cisco", "Practicas"],
+          "review": "Configuracion practica de routers y switches.",
+          "schedule": [
+            {"day": "Mar", "start": "13:00", "end": "15:00"},
+            {"day": "Jue", "start": "13:00", "end": "15:00"}
+          ]
+        },
+        {
+          "id": "grp-red-b",
+          "groupCode": "B",
+          "classroom": "Lab Redes 2",
+          "professor": "Ing. Omar Trevino",
+          "professorRating": 4.0,
+          "professorDifficulty": "Baja",
+          "tags": ["Tarde", "Empalme demo"],
+          "review": "Simulaciones en Packet Tracer paso a paso.",
+          "schedule": [
+            {"day": "Mar", "start": "11:00", "end": "13:00"},
+            {"day": "Jue", "start": "11:00", "end": "13:00"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sub-ing",
+      "code": "IDM-401",
+      "name": "Ingles Tecnico IV",
+      "color": "#ec4899",
+      "credits": 3,
+      "hoursPerWeek": 3,
+      "groups": [
+        {
+          "id": "grp-ing-a",
+          "groupCode": "A",
+          "classroom": "Idiomas 3",
+          "professor": "Lic. Paola Guzman",
+          "professorRating": 5.0,
+          "professorDifficulty": "Baja",
+          "tags": ["Conversacion"],
+          "review": "Clases dinamicas enfocadas en lectura tecnica.",
+          "schedule": [
+            {"day": "Vie", "start": "10:00", "end": "13:00"}
           ]
         }
       ]

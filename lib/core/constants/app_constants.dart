@@ -30,8 +30,20 @@ class AppConstants {
   static const int defaultStartHour = 7;
   static const int defaultEndHour = 20;
   static const String defaultTheme = 'dark';
-  static const String defaultGridStyle = 'glass';
+  static const String defaultGridStyle = 'default';
   static const String defaultTerm = 'Semestre Actual';
+
+  /// Escala base calibrada: 100% mostrado equivale a 90% del factor previo.
+  static const double defaultScheduleZoom = 1.0;
+  static const double minScheduleZoom = 0.6;
+  static const double maxScheduleZoom = 1.8;
+  static const double scheduleZoomVisualBaseline = 0.90;
+
+  /// Tamano base de tipografia para la vista principal (Normal = 14).
+  static const int defaultFontSize = 14;
+  static const int minFontSize = 11;
+  static const int maxFontSize = 18;
+  static const List<int> fontSizeOptions = <int>[11, 12, 13, 14, 15, 16, 17, 18];
 
   static const List<String> supportedThemes = <String>[
     'dark',

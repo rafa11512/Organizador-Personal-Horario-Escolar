@@ -12,6 +12,8 @@ import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/domain/services/schedule_calculator.dart';
 import 'package:horario_escolar/domain/services/timetable_layout_engine.dart';
 import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
+import 'package:horario_escolar/presentation/widgets/app_notifications.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_slot_block_card.dart';
 import 'package:pdf/pdf.dart';
 
 /// Lienzo completo sin scroll usado para capturar el horario en PNG HD.
@@ -189,6 +191,15 @@ class ScheduleExportCanvas extends StatelessWidget {
                     height: bodyHeight,
                     child: Stack(
                       children: [
+                        if (snapshot.settings.gridStyle == 'dots')
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: DotGridPainter(
+                                dotColor:
+                                    palette.borderLight.withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ),
                         for (var h = 0; h < totalHours; h++)
                           Positioned(
                             top: h * hourHeight,
@@ -289,8 +300,7 @@ class ScheduleExportCanvas extends StatelessWidget {
       );
       if (bounds == null) continue;
 
-      final fillColor = parseHexColor(placed.subject.colorHex);
-      final textColor = contrastForegroundFor(fillColor);
+      final baseColor = parseHexColor(placed.subject.colorHex);
       final startStr = TimeUtils.formatMinutesToTime(placed.slot.startMinutes);
       final endStr = TimeUtils.formatMinutesToTime(placed.slot.endMinutes);
       final visibleHeight = bounds.height;
@@ -301,60 +311,14 @@ class ScheduleExportCanvas extends StatelessWidget {
           left: bounds.left,
           width: bounds.width,
           height: visibleHeight,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            decoration: BoxDecoration(
-              color: fillColor,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: placed.hasCollision
-                    ? palette.dangerBorder
-                    : Colors.black.withValues(alpha: 0.18),
-                width: placed.hasCollision ? 2 : 1,
-              ),
-            ),
-            child: ClipRect(
-              child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      placed.subject.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
-                    if (visibleHeight >= 32)
-                      Text(
-                        '$startStr-$endStr | Gpo ${placed.group.groupCode}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: textColor.withValues(alpha: 0.92),
-                        ),
-                      ),
-                    if (visibleHeight >= 48 &&
-                        placed.group.classroom.isNotEmpty)
-                      Text(
-                        placed.group.classroom,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: textColor.withValues(alpha: 0.85),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+          child: ScheduleSlotBlockCard(
+            title: placed.subject.name,
+            timeAndGroup: '$startStr-$endStr | Gpo ${placed.group.groupCode}',
+            classroom: placed.group.classroom,
+            baseColor: baseColor,
+            gridStyle: snapshot.settings.gridStyle,
+            visibleHeight: visibleHeight,
+            hasCollision: placed.hasCollision,
           ),
         ),
       );
@@ -454,7 +418,7 @@ class ScheduleExportActions {
     }
   }
 
-  /// Exporta el horario completo a PNG HD y lo guarda o comparte segun la plataforma.
+  /// Muestra una vista previa flotante del horario en PNG con opcion de guardar o cancelar.
   static Future<void> exportSchedulePng(
     BuildContext context,
     WidgetRef ref, {
@@ -468,6 +432,45 @@ class ScheduleExportActions {
         snapshot: snapshot,
         metrics: metrics,
       );
+      if (!context.mounted) return;
+
+      final shouldSave = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => _ExportPreviewModalShell(
+          title: 'Vista previa de imagen (PNG)',
+          icon: Icons.image_outlined,
+          previewChild: InteractiveViewer(
+            minScale: 0.5,
+            maxScale: 3.0,
+            child: Image.memory(
+              pngBytes,
+              fit: BoxFit.contain,
+            ),
+          ),
+          actions: [
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(dialogCtx).pop(false),
+              icon: const Icon(Icons.close_rounded, size: 18),
+              label: const Text('Cancelar'),
+            ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(dialogCtx).pop(true),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Guardar'),
+            ),
+          ],
+        ),
+      );
+      if (shouldSave != true || !context.mounted) return;
+
       final delivery = ref.read(exportDeliveryServiceProvider);
       final outcome = await delivery.deliverPng(
         pngBytes,
@@ -475,7 +478,7 @@ class ScheduleExportActions {
       );
       if (!context.mounted) return;
       if (outcome.completed) {
-        messenger.showSnackBar(SnackBar(content: Text(outcome.message)));
+        showSuccessNotification(context, outcome.message);
       }
     } catch (err) {
       if (!context.mounted) return;
@@ -485,7 +488,7 @@ class ScheduleExportActions {
     }
   }
 
-  /// Muestra opciones para imprimir/previsualizar o guardar el horario en PDF (1 hoja).
+  /// Abre vista previa flotante del horario en PDF (1 hoja) con guardar/imprimir.
   static Future<void> exportSchedulePdf(
     BuildContext context,
     WidgetRef ref, {
@@ -495,7 +498,7 @@ class ScheduleExportActions {
     await _runPdfExportMenu(
       context,
       ref,
-      title: 'Exportar Horario en PDF',
+      title: 'Vista previa - Horario Escolar (PDF)',
       documentName: 'Horario_${snapshot.settings.term}',
       fileName: 'horario_escolar.pdf',
       initialFormat: PdfPageFormat.letter.landscape,
@@ -507,7 +510,7 @@ class ScheduleExportActions {
     );
   }
 
-  /// Exporta el catalogo completo de materias y grupos a PDF.
+  /// Abre vista previa flotante del catalogo completo de materias y grupos en PDF.
   static Future<void> exportCatalogReportPdf(
     BuildContext context,
     WidgetRef ref, {
@@ -516,7 +519,7 @@ class ScheduleExportActions {
     await _runPdfExportMenu(
       context,
       ref,
-      title: 'Reporte Completo de Materias (PDF)',
+      title: 'Vista previa - Reporte de Materias (PDF)',
       documentName: 'Catalogo_${snapshot.settings.term}',
       fileName: 'catalogo_materias.pdf',
       initialFormat: PdfPageFormat.letter,
@@ -537,61 +540,243 @@ class ScheduleExportActions {
     required Future<Uint8List> Function(PdfPageFormat format) buildBytes,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
-    final action = await showDialog<String>(
+    final delivery = ref.read(exportDeliveryServiceProvider);
+
+    final resultMessage = await showDialog<String>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text(title),
-        content: const Text(
-          'Elige si deseas abrir la vista previa de impresion del sistema o guardar/compartir directamente el archivo PDF.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: const Text('Cancelar'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.of(dialogCtx).pop('save'),
-            icon: const Icon(Icons.download_outlined, size: 18),
-            label: const Text('Guardar / Compartir'),
-          ),
-          FilledButton.icon(
-            onPressed: () => Navigator.of(dialogCtx).pop('preview'),
-            icon: const Icon(Icons.print_outlined, size: 18),
-            label: const Text('Vista previa / Imprimir'),
-          ),
-        ],
+      builder: (dialogCtx) => _PdfPreviewModal(
+        title: title,
+        documentName: documentName,
+        fileName: fileName,
+        initialFormat: initialFormat,
+        buildBytes: buildBytes,
+        delivery: delivery,
+        onError: (err) {
+          if (!context.mounted) return;
+          messenger.showSnackBar(
+            SnackBar(content: Text('Error al generar el PDF: $err')),
+          );
+        },
       ),
     );
-    if (action == null || !context.mounted) return;
+    if (!context.mounted || resultMessage == null) return;
+    showSuccessNotification(context, resultMessage);
+  }
+}
 
-    final delivery = ref.read(exportDeliveryServiceProvider);
+class _ExportPreviewModalShell extends StatelessWidget {
+  const _ExportPreviewModalShell({
+    required this.title,
+    required this.icon,
+    required this.previewChild,
+    required this.actions,
+  });
+
+  final String title;
+  final IconData icon;
+  final Widget previewChild;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final size = MediaQuery.sizeOf(context);
+    final isCompact = size.width < 640;
+
+    return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 12 : 36,
+        vertical: 20,
+      ),
+      backgroundColor: palette.bgCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: palette.borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 940,
+          maxHeight: size.height * 0.86,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
+              decoration: BoxDecoration(
+                color: palette.sidebarBg,
+                border: Border(bottom: BorderSide(color: palette.borderColor)),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: 20, color: palette.accentPrimary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textMain,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: palette.bgPrimary,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: palette.borderColor),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: previewChild,
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              decoration: BoxDecoration(
+                color: palette.bgSecondary,
+                border: Border(top: BorderSide(color: palette.borderColor)),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 10,
+                runSpacing: 8,
+                children: actions,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PdfPreviewModal extends StatefulWidget {
+  const _PdfPreviewModal({
+    required this.title,
+    required this.documentName,
+    required this.fileName,
+    required this.initialFormat,
+    required this.buildBytes,
+    required this.delivery,
+    required this.onError,
+  });
+
+  final String title;
+  final String documentName;
+  final String fileName;
+  final PdfPageFormat initialFormat;
+  final Future<Uint8List> Function(PdfPageFormat format) buildBytes;
+  final dynamic delivery;
+  final void Function(Object err) onError;
+
+  @override
+  State<_PdfPreviewModal> createState() => _PdfPreviewModalState();
+}
+
+class _PdfPreviewModalState extends State<_PdfPreviewModal> {
+  bool _busy = false;
+
+  Future<void> _handleSave() async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      if (action == 'preview') {
-        final outcome = await delivery.previewAndPrintPdf(
-          onLayout: buildBytes,
-          initialFormat: initialFormat,
-          documentName: documentName,
-        );
-        if (!context.mounted) return;
-        if (outcome.completed) {
-          messenger.showSnackBar(SnackBar(content: Text(outcome.message)));
-        }
-      } else {
-        final pdfBytes = await buildBytes(initialFormat);
-        final outcome = await delivery.saveOrSharePdf(
-          pdfBytes,
-          suggestedFileName: fileName,
-        );
-        if (!context.mounted) return;
-        if (outcome.completed) {
-          messenger.showSnackBar(SnackBar(content: Text(outcome.message)));
-        }
-      }
-    } catch (err) {
-      if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Error al generar el PDF: $err')),
+      final pdfBytes = await widget.buildBytes(widget.initialFormat);
+      final outcome = await widget.delivery.saveOrSharePdf(
+        pdfBytes,
+        suggestedFileName: widget.fileName,
       );
+      if (!mounted) return;
+      if (outcome.completed) {
+        Navigator.of(context).pop(outcome.message as String);
+        return;
+      }
+      setState(() => _busy = false);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      widget.onError(err);
     }
+  }
+
+  Future<void> _handlePrint() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final outcome = await widget.delivery.previewAndPrintPdf(
+        onLayout: widget.buildBytes,
+        initialFormat: widget.initialFormat,
+        documentName: widget.documentName,
+      );
+      if (!mounted) return;
+      if (outcome.completed) {
+        Navigator.of(context).pop(outcome.message as String);
+        return;
+      }
+      setState(() => _busy = false);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      widget.onError(err);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _ExportPreviewModalShell(
+      title: widget.title,
+      icon: Icons.picture_as_pdf_outlined,
+      previewChild: widget.delivery.buildPdfPreviewWidget(
+        onLayout: widget.buildBytes,
+        initialFormat: widget.initialFormat,
+        documentName: widget.documentName,
+      ) as Widget,
+      actions: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFFDC2626),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.close_rounded, size: 18),
+          label: const Text('Cancelar'),
+        ),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _handlePrint,
+          icon: const Icon(Icons.print_outlined, size: 18),
+          label: const Text('Imprimir'),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF16A34A),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _busy ? null : _handleSave,
+          icon: _busy
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.download_rounded, size: 18),
+          label: const Text('Guardar PDF'),
+        ),
+      ],
+    );
   }
 }

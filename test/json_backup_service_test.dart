@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/data/backup/json_backup_service.dart';
+import 'package:horario_escolar/domain/models/schedule_models.dart';
 
 void main() {
   group('JsonBackupService', () {
@@ -11,18 +12,19 @@ void main() {
       final rawSeed = await File('assets/initial_data.json').readAsString();
       final snapshot = JsonBackupService.parseAndValidate(rawSeed);
 
-      expect(snapshot.settings.term, 'Semestre de Ejemplo');
+      expect(snapshot.settings.term, 'Semestre Ago - Dic 2026');
       expect(snapshot.settings.theme, 'dark');
-      expect(snapshot.settings.gridStyle, 'glass');
+      expect(snapshot.settings.gridStyle, 'default');
       expect(snapshot.settings.activeDraftId, 'draft-1');
-      expect(snapshot.subjects, hasLength(1));
+      expect(snapshot.subjects, hasLength(6));
+      expect(snapshot.drafts, hasLength(2));
 
       final subject = snapshot.subjects.first;
-      expect(subject.code, 'DEMO-101');
+      expect(subject.code, 'MAT-204');
       expect(subject.groups, hasLength(2));
-      expect(subject.groups.first.schedule.first.startMinutes, 600);
-      expect(subject.groups.first.schedule.first.endMinutes, 720);
-      expect(snapshot.selectedGroupIds, ['grp-demo-a']);
+      expect(subject.groups.first.schedule.first.startMinutes, 420);
+      expect(subject.groups.first.schedule.first.endMinutes, 540);
+      expect(snapshot.selectedGroupIds, contains('grp-calc-a'));
     });
 
     test('exporta con version y permite ciclo completo ida y vuelta', () async {
@@ -34,6 +36,19 @@ void main() {
 
       expect(exportedMap['version'], AppConstants.backupFormatVersion);
       expect(exportedMap['exportedAt'], isA<String>());
+
+      final modified = ScheduleSnapshot(
+        settings: original.settings.copyWith(
+          scheduleZoom: 0.8,
+          fontSize: 16,
+        ),
+        subjects: original.subjects,
+        drafts: original.drafts,
+      );
+      final modifiedExport = JsonBackupService.exportSnapshot(modified);
+      final modifiedReimported = JsonBackupService.parseAndValidate(modifiedExport);
+      expect(modifiedReimported.settings.scheduleZoom, 0.8);
+      expect(modifiedReimported.settings.fontSize, 16);
 
       final reimported = JsonBackupService.parseAndValidate(exportedStr);
       expect(reimported.settings, original.settings);
@@ -111,8 +126,8 @@ void main() {
       final rawSeed = await File('assets/initial_data.json').readAsString();
       final withBom = '\uFEFF$rawSeed';
       final snapshot = JsonBackupService.parseAndValidate(withBom);
-      expect(snapshot.subjects, hasLength(1));
-      expect(snapshot.settings.term, 'Semestre de Ejemplo');
+      expect(snapshot.subjects, hasLength(6));
+      expect(snapshot.settings.term, 'Semestre Ago - Dic 2026');
     });
   });
 }

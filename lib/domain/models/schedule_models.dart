@@ -251,6 +251,8 @@ class AppSettingsModel {
     required this.endHour,
     required this.activeDays,
     required this.activeDraftId,
+    this.scheduleZoom = 1.0,
+    this.fontSize = 14,
   });
 
   final String term;
@@ -260,6 +262,8 @@ class AppSettingsModel {
   final int endHour;
   final List<String> activeDays;
   final String? activeDraftId;
+  final double scheduleZoom;
+  final int fontSize;
 
   AppSettingsModel copyWith({
     String? term,
@@ -269,6 +273,8 @@ class AppSettingsModel {
     int? endHour,
     List<String>? activeDays,
     String? activeDraftId,
+    double? scheduleZoom,
+    int? fontSize,
   }) {
     return AppSettingsModel(
       term: term ?? this.term,
@@ -278,6 +284,8 @@ class AppSettingsModel {
       endHour: endHour ?? this.endHour,
       activeDays: activeDays ?? this.activeDays,
       activeDraftId: activeDraftId ?? this.activeDraftId,
+      scheduleZoom: scheduleZoom ?? this.scheduleZoom,
+      fontSize: fontSize ?? this.fontSize,
     );
   }
 
@@ -291,7 +299,9 @@ class AppSettingsModel {
         other.startHour == startHour &&
         other.endHour == endHour &&
         listEquals(other.activeDays, activeDays) &&
-        other.activeDraftId == activeDraftId;
+        other.activeDraftId == activeDraftId &&
+        other.scheduleZoom == scheduleZoom &&
+        other.fontSize == fontSize;
   }
 
   @override
@@ -303,6 +313,8 @@ class AppSettingsModel {
         endHour,
         Object.hashAll(activeDays),
         activeDraftId,
+        scheduleZoom,
+        fontSize,
       );
 }
 

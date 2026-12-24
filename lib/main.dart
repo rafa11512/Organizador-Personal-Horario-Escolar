@@ -25,6 +25,8 @@ class HorarioEscolarApp extends ConsumerWidget {
       title: 'Horario Escolar',
       debugShowCheckedModeBanner: false,
       theme: buildAppThemeData(activeThemeId),
+      themeAnimationDuration: const Duration(milliseconds: 200),
+      themeAnimationCurve: Curves.easeOutCubic,
       home: snapshotAsync.when(
         loading: () => const Scaffold(
           body: Center(

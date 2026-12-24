@@ -42,20 +42,48 @@ final rightSidebarOpenProvider =
   _RightSidebarOpenNotifier.new,
 );
 
-class _ScheduleZoomNotifier extends Notifier<double> {
+class _LeftSidebarExpandedNotifier extends Notifier<bool> {
   @override
-  double build() => 1.0;
+  bool build() => true;
 
-  void zoomIn() => state = (state + 0.1).clamp(0.6, 1.8);
+  void toggle() => state = !state;
 
-  void zoomOut() => state = (state - 0.1).clamp(0.6, 1.8);
-
-  void reset() => state = 1.0;
+  void setExpanded(bool value) => state = value;
 }
 
-/// Nivel de zoom del visualizador de horario.
-final scheduleZoomProvider = NotifierProvider<_ScheduleZoomNotifier, double>(
-  _ScheduleZoomNotifier.new,
+/// Estado desplegado/plegado de la barra lateral izquierda en escritorio.
+final leftSidebarExpandedProvider =
+    NotifierProvider<_LeftSidebarExpandedNotifier, bool>(
+  _LeftSidebarExpandedNotifier.new,
+);
+
+class _SummaryPopoverOpenNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+
+  void setOpen(bool value) => state = value;
+}
+
+/// Estado de la tarjeta flotante de Resumen de Carga cuando el menu izquierdo
+/// esta plegado en modo solo iconos.
+final summaryPopoverOpenProvider =
+    NotifierProvider<_SummaryPopoverOpenNotifier, bool>(
+  _SummaryPopoverOpenNotifier.new,
+);
+
+class _ScheduleZoomOverrideNotifier extends Notifier<double?> {
+  @override
+  double? build() => null;
+
+  void setPending(double? value) => state = value;
+}
+
+/// Estado optimista temporal del zoom mientras se confirma la escritura en SQLite.
+final scheduleZoomOverrideProvider =
+    NotifierProvider<_ScheduleZoomOverrideNotifier, double?>(
+  _ScheduleZoomOverrideNotifier.new,
 );
 
 class _MobileDayViewModeNotifier extends Notifier<bool> {
@@ -82,6 +110,27 @@ class _SelectedMobileDayNotifier extends Notifier<String> {
 final selectedMobileDayProvider =
     NotifierProvider<_SelectedMobileDayNotifier, String>(
   _SelectedMobileDayNotifier.new,
+);
+
+/// Estilos de visualizacion disponibles en Ranking de Profesores.
+enum ProfessorsViewMode {
+  list,
+  gridLarge,
+  gridMedium,
+  gridSmall,
+}
+
+class _ProfessorsViewModeNotifier extends Notifier<ProfessorsViewMode> {
+  @override
+  ProfessorsViewMode build() => ProfessorsViewMode.gridMedium;
+
+  void select(ProfessorsViewMode mode) => state = mode;
+}
+
+/// Modo de visualizacion activo para la pantalla de Ranking de Profesores.
+final professorsViewModeProvider =
+    NotifierProvider<_ProfessorsViewModeNotifier, ProfessorsViewMode>(
+  _ProfessorsViewModeNotifier.new,
 );
 
 /// Proveedor del servicio nativo de lectura/exportacion de respaldos JSON.

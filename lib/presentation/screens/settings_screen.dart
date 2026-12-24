@@ -6,6 +6,7 @@ import 'package:horario_escolar/data/database/database_path_resolver.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 import 'package:horario_escolar/presentation/widgets/backup_actions.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_slot_block_card.dart';
 
 /// Abre la ventana flotante de configuracion sobre la vista actual.
 Future<void> showSettingsDialog(BuildContext context) {
@@ -362,52 +363,57 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
             runSpacing: 10,
             children: kThemeOptions.map((option) {
               final selected = settings.theme == option.id;
-              return InkWell(
+              return Material(
+                type: MaterialType.transparency,
                 borderRadius: BorderRadius.circular(10),
-                onTap: () async {
-                  final repo =
-                      await ref.read(scheduleRepositoryProvider.future);
-                  await repo.updateSettings(theme: option.id);
-                },
-                child: Container(
-                  width: 112,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.bgCard,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: selected
-                          ? palette.accentPrimary
-                          : palette.borderColor,
-                      width: selected ? 2 : 1,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () async {
+                    final repo =
+                        await ref.read(scheduleRepositoryProvider.future);
+                    await repo.updateSettings(theme: option.id);
+                  },
+                  child: Container(
+                    width: 112,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
                     ),
-                  ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 26,
-                        height: 26,
-                        decoration: BoxDecoration(
-                          color: option.previewColor,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: palette.borderLight),
-                        ),
+                    decoration: BoxDecoration(
+                      color: palette.bgCard,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected
+                            ? palette.accentPrimary
+                            : palette.borderColor,
+                        width: selected ? 2 : 1,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        option.name,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
-                          color: palette.textMain,
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          decoration: BoxDecoration(
+                            color: option.previewColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: palette.borderLight),
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+                        Text(
+                          option.name,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                            color: palette.textMain,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -416,65 +422,245 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
         ),
         const SizedBox(height: 12),
         _SettingsSectionCard(
-          title: 'Estilo de Cuadricula de Horarios',
-          icon: Icons.grid_view_outlined,
-          child: LayoutBuilder(
-            builder: (gridCtx, gridConstraints) {
-              final twoCols = gridConstraints.maxWidth >= 420;
-              final itemWidth = twoCols
-                  ? (gridConstraints.maxWidth - 10) / 2
-                  : gridConstraints.maxWidth;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: kGridStyleOptions.map((option) {
-                  final selected = settings.gridStyle == option.id;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () async {
-                      final repo =
-                          await ref.read(scheduleRepositoryProvider.future);
-                      await repo.updateSettings(gridStyle: option.id);
-                    },
-                    child: Container(
-                      width: itemWidth,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: palette.bgCard,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: selected
-                              ? palette.accentPrimary
-                              : palette.borderColor,
-                          width: selected ? 2 : 1,
+          title: 'Tamano de Letra',
+          icon: Icons.format_size_rounded,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Ajusta la tipografia de la vista principal (menu, horario y materias) usando valores numericos. El tamano actual normal es ${AppConstants.defaultFontSize}.',
+                style: TextStyle(fontSize: 12, color: palette.textMuted),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: palette.bgCard,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: palette.borderColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Reducir letra',
+                          visualDensity: VisualDensity.compact,
+                          onPressed:
+                              settings.fontSize <= AppConstants.minFontSize
+                                  ? null
+                                  : () async {
+                                      final repo = await ref.read(
+                                        scheduleRepositoryProvider.future,
+                                      );
+                                      await repo.updateSettings(
+                                        fontSize: settings.fontSize - 1,
+                                      );
+                                    },
+                          icon: const Icon(Icons.remove_rounded, size: 18),
                         ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            option.name,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            settings.fontSize == AppConstants.defaultFontSize
+                                ? '${settings.fontSize} (Normal)'
+                                : '${settings.fontSize}',
                             style: TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: palette.textMain,
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            option.description,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: palette.textMuted,
+                        ),
+                        IconButton(
+                          tooltip: 'Aumentar letra',
+                          visualDensity: VisualDensity.compact,
+                          onPressed:
+                              settings.fontSize >= AppConstants.maxFontSize
+                                  ? null
+                                  : () async {
+                                      final repo = await ref.read(
+                                        scheduleRepositoryProvider.future,
+                                      );
+                                      await repo.updateSettings(
+                                        fontSize: settings.fontSize + 1,
+                                      );
+                                    },
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final sizeOption in AppConstants.fontSizeOptions)
+                    ChoiceChip(
+                      label: Text(
+                        sizeOption == AppConstants.defaultFontSize
+                            ? '$sizeOption (Normal)'
+                            : '$sizeOption',
+                      ),
+                      selected: settings.fontSize == sizeOption,
+                      onSelected: (_) async {
+                        final repo =
+                            await ref.read(scheduleRepositoryProvider.future);
+                        await repo.updateSettings(fontSize: sizeOption);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _SettingsSectionCard(
+          title: 'Estilo de Cuadricula de Horarios',
+          icon: Icons.grid_view_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LayoutBuilder(
+                builder: (gridCtx, gridConstraints) {
+                  final twoCols = gridConstraints.maxWidth >= 420;
+                  final itemWidth = twoCols
+                      ? (gridConstraints.maxWidth - 10) / 2
+                      : gridConstraints.maxWidth;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: kGridStyleOptions.map((option) {
+                      final selected = settings.gridStyle == option.id;
+                      return Material(
+                        type: MaterialType.transparency,
+                        borderRadius: BorderRadius.circular(10),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () async {
+                            final repo = await ref.read(
+                              scheduleRepositoryProvider.future,
+                            );
+                            await repo.updateSettings(gridStyle: option.id);
+                          },
+                          child: Container(
+                            width: itemWidth,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: palette.bgCard,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: selected
+                                    ? palette.accentPrimary
+                                    : palette.borderColor,
+                                width: selected ? 2 : 1,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  option.name,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.textMain,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  option.description,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(growable: false),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: Column(
+                  children: [
+                    Text(
+                      'Vista previa de ejemplo',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: 280,
+                      height: 106,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: palette.bgCard,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: palette.borderColor),
+                      ),
+                      child: Stack(
+                        children: [
+                          if (settings.gridStyle == 'dots')
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: DotGridPainter(
+                                  dotColor: palette.borderLight
+                                      .withValues(alpha: 0.7),
+                                  spacing: 14,
+                                  dotRadius: 1.3,
+                                ),
+                              ),
+                            )
+                          else
+                            Positioned.fill(
+                              child: Column(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          bottom: BorderSide(
+                                            color: palette.borderColor
+                                                .withValues(alpha: 0.65),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const Expanded(child: SizedBox()),
+                                ],
+                              ),
+                            ),
+                          Center(
+                            child: SizedBox(
+                              width: 224,
+                              height: 76,
+                              child: ScheduleSlotBlockCard(
+                                title: 'Estructuras de Datos',
+                                timeAndGroup: '09:00-11:00 | Gpo A',
+                                classroom: 'Lab Computo 2',
+                                baseColor: const Color(0xFF7C3AED),
+                                gridStyle: settings.gridStyle,
+                                visibleHeight: 76,
+                                animateStyle: true,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  );
-                }).toList(growable: false),
-              );
-            },
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 12),

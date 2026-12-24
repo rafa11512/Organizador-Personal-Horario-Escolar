@@ -35,98 +35,124 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
           s.groups.any((g) => g.professor.toLowerCase().contains(q));
     }).toList(growable: false);
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Gestor de Materias',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w700,
-                    color: palette.textMain,
-                  ),
-                ),
-                Text(
-                  'Administra tus materias, grupos disponibles, horarios y aulas.',
-                  style: TextStyle(fontSize: 13, color: palette.textMuted),
-                ),
-              ],
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          decoration: BoxDecoration(
+            color: palette.bgPrimary,
+            border: Border(
+              bottom: BorderSide(color: palette.borderColor),
             ),
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(
-                  width: 240,
-                  child: TextField(
-                    decoration: const InputDecoration(
-                      hintText: 'Filtrar materias...',
-                      prefixIcon: Icon(Icons.search, size: 19),
-                      isDense: true,
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Gestor de Materias',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textMain,
                     ),
-                    onChanged: (v) => setState(() => _query = v),
                   ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => ScheduleExportActions.exportCatalogReportPdf(
-                    context,
-                    ref,
-                    snapshot: widget.snapshot,
+                  Text(
+                    'Administra tus materias, grupos disponibles, horarios y aulas.',
+                    style: TextStyle(fontSize: 13, color: palette.textMuted),
                   ),
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                  label: const Text('Reporte PDF'),
-                ),
-                FilledButton.icon(
-                  onPressed: () => _openSubjectDialog(),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Nueva Materia'),
-                ),
+                ],
+              ),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 240,
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        hintText: 'Filtrar materias...',
+                        prefixIcon: Icon(Icons.search, size: 19),
+                        isDense: true,
+                      ),
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        ScheduleExportActions.exportCatalogReportPdf(
+                      context,
+                      ref,
+                      snapshot: widget.snapshot,
+                    ),
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: const Text('Reporte PDF'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => _openSubjectDialog(),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Nueva Materia'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            key: const ValueKey('manage_subjects_list'),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (filteredSubjects.isEmpty)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        widget.snapshot.subjects.isEmpty
+                            ? 'No hay materias registradas todavia. Usa "Nueva Materia" para empezar.'
+                            : 'No hay materias que coincidan con tu busqueda.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: palette.textMuted),
+                      ),
+                    ),
+                  )
+                else
+                  for (final subject in filteredSubjects) ...[
+                    _SubjectManagerCard(
+                      subject: subject,
+                      selectedGroupIds: selectedSet,
+                      onEditSubject: () =>
+                          _openSubjectDialog(existing: subject),
+                      onDeleteSubject: () => _confirmDeleteSubject(subject),
+                      onAddGroup: () => _openGroupDialog(subjectId: subject.id),
+                      onEditGroup: (group) => _openGroupDialog(
+                        subjectId: subject.id,
+                        existing: group,
+                      ),
+                      onDeleteGroup: (group) =>
+                          _confirmDeleteGroup(subject, group),
+                      onToggleGroup: (group) async {
+                        final repo = await ref.read(
+                          scheduleRepositoryProvider.future,
+                        );
+                        await repo.toggleGroupInActiveDraft(group.id);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                  ],
               ],
             ),
-          ],
+          ),
         ),
-        const SizedBox(height: 16),
-        if (filteredSubjects.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                widget.snapshot.subjects.isEmpty
-                    ? 'No hay materias registradas todavia. Usa "Nueva Materia" para empezar.'
-                    : 'No hay materias que coincidan con tu busqueda.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: palette.textMuted),
-              ),
-            ),
-          )
-        else
-          for (final subject in filteredSubjects) ...[
-            _SubjectManagerCard(
-              subject: subject,
-              selectedGroupIds: selectedSet,
-              onEditSubject: () => _openSubjectDialog(existing: subject),
-              onDeleteSubject: () => _confirmDeleteSubject(subject),
-              onAddGroup: () => _openGroupDialog(subjectId: subject.id),
-              onEditGroup: (group) =>
-                  _openGroupDialog(subjectId: subject.id, existing: group),
-              onDeleteGroup: (group) => _confirmDeleteGroup(subject, group),
-              onToggleGroup: (group) async {
-                final repo = await ref.read(scheduleRepositoryProvider.future);
-                await repo.toggleGroupInActiveDraft(group.id);
-              },
-            ),
-            const SizedBox(height: 12),
-          ],
       ],
     );
   }

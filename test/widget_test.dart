@@ -37,6 +37,23 @@ class _FakeExportDeliveryService extends ExportDeliveryService {
   String? lastPdfFileName;
 
   @override
+  Widget buildPdfPreviewWidget({
+    required Future<Uint8List> Function(PdfPageFormat format) onLayout,
+    required PdfPageFormat initialFormat,
+    required String documentName,
+  }) {
+    return FutureBuilder<Uint8List>(
+      future: onLayout(initialFormat),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return const Center(child: Text('Vista previa PDF de prueba'));
+      },
+    );
+  }
+
+  @override
   Future<ExportOutcome> deliverPng(
     Uint8List pngBytes, {
     String suggestedFileName = 'mi_horario.png',
@@ -140,6 +157,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> waitForFinder(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 30 && finder.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pumpAndSettle();
+  }
+
   Future<void> disposeTestApp(WidgetTester tester, AppDatabase db) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
@@ -155,34 +182,88 @@ void main() {
       );
 
       expect(find.text('Mi Horario'), findsOneWidget);
-      expect(find.text('Semestre de Ejemplo'), findsOneWidget);
+      expect(find.text('Semestre Ago - Dic 2026'), findsOneWidget);
       expect(find.text('Resumen de Carga'), findsOneWidget);
       expect(find.text('Materias y Grupos'), findsWidgets);
-      expect(find.text('Materia de Ejemplo'), findsWidgets);
+      expect(find.text('Calculo Vectorial'), findsWidgets);
       expect(find.text('PNG'), findsOneWidget);
       expect(find.text('PDF'), findsOneWidget);
+      expect(find.text('100%'), findsOneWidget);
 
-      // Exportar horario a PDF desde barra de herramientas
-      await tester.tap(find.text('PDF'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar / Compartir'));
+      // Ajustar zoom y comprobar persistencia en SQLite
+      await tester.tap(find.byTooltip('Alejar'));
       await settleAsync(tester);
+      expect(find.text('90%'), findsOneWidget);
+      final afterZoomSnap = await tester.runAsync(env.repo.loadSnapshot);
+      expect(afterZoomSnap!.settings.scheduleZoom, 0.9);
+      await tester.tap(find.text('90%'));
+      await settleAsync(tester);
+      expect(find.text('100%'), findsOneWidget);
+
+      // Abrir lista estructurada de borradores y probar Opcion B (Con empalmes)
+      await tester.tap(find.text('Opcion A (Sin empalmes)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Opcion B (Con empalmes)'), findsOneWidget);
+      await tester.tap(find.text('Opcion B (Con empalmes)'));
+      await settleAsync(tester);
+      expect(find.text('Con empalmes'), findsOneWidget);
+
+      // Plegar menu lateral izquierdo tipo hamburguesa y probar Resumen de Carga flotante
+      await tester.tap(find.byTooltip('Plegar menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ranking Profesores'), findsNothing);
+      expect(find.text('Resumen de Carga'), findsNothing);
+
+      await tester.tap(find.byTooltip('Mostrar Resumen de Carga'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resumen de Carga'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Ocultar Resumen de Carga'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resumen de Carga'), findsNothing);
+
+      await tester.tap(find.byTooltip('Desplegar menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ranking Profesores'), findsOneWidget);
+      expect(find.text('Resumen de Carga'), findsOneWidget);
+
+      // Exportar horario a PDF con vista previa flotante y guardar en verde
+      await tester.tap(find.text('PDF'));
+      await settleAsync(tester);
+      expect(find.text('Vista previa PDF de prueba'), findsOneWidget);
+      await tester.tap(find.text('Guardar PDF'));
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       expect(env.exportService.lastPdfBytes, isNotNull);
       expect(env.exportService.lastPdfFileName, 'horario_escolar.pdf');
+      expect(
+        find.text('Documento PDF guardado en prueba.'),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
 
-      // Exportar horario a PNG HD fuera de pantalla
+      // Exportar horario a PNG HD con vista previa (Guardar verde / Cancelar rojo)
       await tester.tap(find.text('PNG'));
-      for (var i = 0; i < 12 && env.exportService.lastPngBytes == null; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
+      await waitForFinder(tester, find.text('Vista previa de imagen (PNG)'));
+      expect(find.text('Vista previa de imagen (PNG)'), findsOneWidget);
+      expect(find.text('Cancelar'), findsOneWidget);
+      await tester.tap(find.text('Guardar'));
+      for (var i = 0;
+          i < 12 &&
+              find.text('Imagen PNG exportada en prueba.').evaluate().isEmpty;
+          i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(const Duration(milliseconds: 50));
       }
       expect(env.exportService.lastPngBytes, isNotNull);
       expect(
         env.exportService.lastPngBytes!.take(4).toList(),
         [137, 80, 78, 71],
       );
+      expect(find.text('Imagen PNG exportada en prueba.'), findsOneWidget);
+      await tester.pumpAndSettle();
 
       // El boton de cabecera alterna entre Oscuro (muestra 'Claro') y Claro (muestra 'Oscuro').
       await tester.tap(
@@ -200,13 +281,27 @@ void main() {
         findsOneWidget,
       );
 
-      // Navegar a Ranking Profesores
+      // Navegar a Ranking Profesores y probar vistas Lista / Cuadricula y borde 5 estrellas
       await tester.tap(find.text('Ranking Profesores'));
       await settleAsync(tester);
       expect(find.text('Ranking de Profesores'), findsOneWidget);
-      expect(find.text('Profesor Genérico'), findsOneWidget);
+      expect(find.text('Prof. Alejandro Morales'), findsOneWidget);
+      expect(find.text('5.0'), findsWidgets);
 
-      // Navegar a Gestor de Materias, crear materia y exportar Reporte PDF
+      await tester.tap(find.text('Vista: Mediana'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lista'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vista: Lista'), findsOneWidget);
+      expect(find.text('Destacado 5.0'), findsWidgets);
+
+      await tester.tap(find.text('Vista: Lista'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cuadricula chica'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vista: Chica'), findsOneWidget);
+
+      // Navegar a Gestor de Materias, crear materia y exportar Reporte PDF desde vista previa
       await tester.tap(find.text('Gestor de Materias'));
       await settleAsync(tester);
       expect(find.text('Nueva Materia'), findsOneWidget);
@@ -216,23 +311,45 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Nombre de la materia *'),
-        'Estructuras de Datos',
+        'Compiladores Avanzados',
       );
       await tester.tap(find.text('Guardar'));
       await settleAsync(tester);
-      expect(find.text('Estructuras de Datos'), findsOneWidget);
+      final manageScrollable = find.descendant(
+        of: find.byKey(const ValueKey('manage_subjects_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Compiladores Avanzados'),
+        260,
+        scrollable: manageScrollable,
+      );
+      expect(find.text('Compiladores Avanzados'), findsOneWidget);
 
+      // Encabezado del Gestor de Materias permanece fijo y visible tras hacer scroll
+      expect(find.text('Reporte PDF'), findsOneWidget);
       await tester.tap(find.text('Reporte PDF'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Guardar / Compartir'));
+      await settleAsync(tester);
+      expect(find.text('Vista previa PDF de prueba'), findsOneWidget);
+      await tester.tap(find.text('Guardar PDF'));
       await settleAsync(tester);
       expect(env.exportService.lastPdfFileName, 'catalogo_materias.pdf');
 
-      // Abrir Configuracion como ventana flotante y cambiar tema visual completo a Nordic
+      // Abrir Configuracion como ventana flotante, probar Tamano de Letra, vista previa de estilo y tema Nordic
       await tester.tap(find.text('Configuracion'));
       await settleAsync(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.text('Tema Visual Completo'), findsOneWidget);
+      expect(find.text('Tamano de Letra'), findsOneWidget);
+      expect(find.text('14 (Normal)'), findsWidgets);
+      expect(find.text('Vista previa de ejemplo'), findsOneWidget);
+      await tester.ensureVisible(find.text('16'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('16'));
+      await settleAsync(tester);
+      final afterFontSnap = await tester.runAsync(env.repo.loadSnapshot);
+      expect(afterFontSnap!.settings.fontSize, 16);
+
       await tester.ensureVisible(find.text('Nordic'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Nordic'));
@@ -247,14 +364,22 @@ void main() {
         findsOneWidget,
       );
 
-      // Cerrar ventana flotante de configuracion y navegar a Acerca de
+      // Cerrar ventana flotante de configuracion y abrir Acerca de como ventana flotante
       await tester.tap(find.text('Cerrar'));
       await settleAsync(tester);
       expect(find.byType(AlertDialog), findsNothing);
 
       await tester.tap(find.text('Acerca de'));
       await settleAsync(tester);
-      expect(find.text('Rafael Piedra Sanchez'), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Rafael Piedra S.'), findsOneWidget);
+      expect(
+        find.byTooltip('Abrir perfil de GitHub (https://github.com/rafa11512)'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cerrar'));
+      await settleAsync(tester);
+      expect(find.byType(AlertDialog), findsNothing);
 
       await disposeTestApp(tester, env.db);
     },
@@ -340,9 +465,21 @@ void main() {
       // Ir a Gestor de Materias, abrir grupo con 2 bloques (Mar, Jue), eliminar el primero y verificar que queda Jue
       await tester.tap(find.text('Gestor de Materias'));
       await settleAsync(tester);
-      final editGroupButtons = find.byTooltip('Editar grupo');
-      await tester.ensureVisible(editGroupButtons.last);
-      await tester.tap(editGroupButtons.last);
+      final manageScrollable = find.descendant(
+        of: find.byKey(const ValueKey('manage_subjects_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Clase Temprana y Tardia'),
+        260,
+        scrollable: manageScrollable,
+      );
+      await tester.scrollUntilVisible(
+        find.byTooltip('Editar grupo').last,
+        120,
+        scrollable: manageScrollable,
+      );
+      await tester.tap(find.byTooltip('Editar grupo').last);
       await tester.pumpAndSettle();
 
       final dialogDeleteIcons = find.descendant(
@@ -390,21 +527,19 @@ void main() {
       expect(find.text('Dia'), findsOneWidget);
       expect(find.text('Semana'), findsOneWidget);
 
-      // Capturar PNG completo en pantalla movil sin overflow en Overlay
+      // Capturar PNG completo en pantalla movil, confirmar vista previa y guardar
       await tester.tap(find.text('PNG'));
-      for (var i = 0; i < 12 && env.exportService.lastPngBytes == null; i++) {
-        await tester.pump(const Duration(milliseconds: 16));
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
-      }
+      await waitForFinder(tester, find.text('Vista previa de imagen (PNG)'));
+      expect(find.text('Vista previa de imagen (PNG)'), findsOneWidget);
+      await tester.tap(find.text('Guardar'));
+      await settleAsync(tester);
       expect(env.exportService.lastPngBytes, isNotNull);
 
       // Abrir hoja inferior de Grupos y activar Grupo B
       await tester.tap(find.text('Grupos'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Grupo B'), findsOneWidget);
-      await tester.tap(find.textContaining('Grupo B'));
+      expect(find.textContaining('Grupo B'), findsWidgets);
+      await tester.tap(find.textContaining('Grupo B').first);
       await settleAsync(tester);
 
       // Cerrar hoja y verificar cambio a vista semanal movil

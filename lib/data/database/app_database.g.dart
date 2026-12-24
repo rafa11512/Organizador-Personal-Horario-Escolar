@@ -92,6 +92,30 @@ class $AppSettingsTableTable extends AppSettingsTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _scheduleZoomMeta = const VerificationMeta(
+    'scheduleZoom',
+  );
+  @override
+  late final GeneratedColumn<double> scheduleZoom = GeneratedColumn<double>(
+    'schedule_zoom',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1.0),
+  );
+  static const VerificationMeta _fontSizeMeta = const VerificationMeta(
+    'fontSize',
+  );
+  @override
+  late final GeneratedColumn<int> fontSize = GeneratedColumn<int>(
+    'font_size',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(14),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -102,6 +126,8 @@ class $AppSettingsTableTable extends AppSettingsTable
     endHour,
     activeDays,
     activeDraftId,
+    scheduleZoom,
+    fontSize,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -167,6 +193,21 @@ class $AppSettingsTableTable extends AppSettingsTable
         ),
       );
     }
+    if (data.containsKey('schedule_zoom')) {
+      context.handle(
+        _scheduleZoomMeta,
+        scheduleZoom.isAcceptableOrUnknown(
+          data['schedule_zoom']!,
+          _scheduleZoomMeta,
+        ),
+      );
+    }
+    if (data.containsKey('font_size')) {
+      context.handle(
+        _fontSizeMeta,
+        fontSize.isAcceptableOrUnknown(data['font_size']!, _fontSizeMeta),
+      );
+    }
     return context;
   }
 
@@ -210,6 +251,14 @@ class $AppSettingsTableTable extends AppSettingsTable
         DriftSqlType.string,
         data['${effectivePrefix}active_draft_id'],
       ),
+      scheduleZoom: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}schedule_zoom'],
+      )!,
+      fontSize: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}font_size'],
+      )!,
     );
   }
 
@@ -232,6 +281,8 @@ class AppSettingsTableData extends DataClass
   final int endHour;
   final List<String> activeDays;
   final String? activeDraftId;
+  final double scheduleZoom;
+  final int fontSize;
   const AppSettingsTableData({
     required this.id,
     required this.term,
@@ -241,6 +292,8 @@ class AppSettingsTableData extends DataClass
     required this.endHour,
     required this.activeDays,
     this.activeDraftId,
+    required this.scheduleZoom,
+    required this.fontSize,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -259,6 +312,8 @@ class AppSettingsTableData extends DataClass
     if (!nullToAbsent || activeDraftId != null) {
       map['active_draft_id'] = Variable<String>(activeDraftId);
     }
+    map['schedule_zoom'] = Variable<double>(scheduleZoom);
+    map['font_size'] = Variable<int>(fontSize);
     return map;
   }
 
@@ -274,6 +329,8 @@ class AppSettingsTableData extends DataClass
       activeDraftId: activeDraftId == null && nullToAbsent
           ? const Value.absent()
           : Value(activeDraftId),
+      scheduleZoom: Value(scheduleZoom),
+      fontSize: Value(fontSize),
     );
   }
 
@@ -291,6 +348,8 @@ class AppSettingsTableData extends DataClass
       endHour: serializer.fromJson<int>(json['endHour']),
       activeDays: serializer.fromJson<List<String>>(json['activeDays']),
       activeDraftId: serializer.fromJson<String?>(json['activeDraftId']),
+      scheduleZoom: serializer.fromJson<double>(json['scheduleZoom']),
+      fontSize: serializer.fromJson<int>(json['fontSize']),
     );
   }
   @override
@@ -305,6 +364,8 @@ class AppSettingsTableData extends DataClass
       'endHour': serializer.toJson<int>(endHour),
       'activeDays': serializer.toJson<List<String>>(activeDays),
       'activeDraftId': serializer.toJson<String?>(activeDraftId),
+      'scheduleZoom': serializer.toJson<double>(scheduleZoom),
+      'fontSize': serializer.toJson<int>(fontSize),
     };
   }
 
@@ -317,6 +378,8 @@ class AppSettingsTableData extends DataClass
     int? endHour,
     List<String>? activeDays,
     Value<String?> activeDraftId = const Value.absent(),
+    double? scheduleZoom,
+    int? fontSize,
   }) => AppSettingsTableData(
     id: id ?? this.id,
     term: term ?? this.term,
@@ -328,6 +391,8 @@ class AppSettingsTableData extends DataClass
     activeDraftId: activeDraftId.present
         ? activeDraftId.value
         : this.activeDraftId,
+    scheduleZoom: scheduleZoom ?? this.scheduleZoom,
+    fontSize: fontSize ?? this.fontSize,
   );
   AppSettingsTableData copyWithCompanion(AppSettingsTableCompanion data) {
     return AppSettingsTableData(
@@ -343,6 +408,10 @@ class AppSettingsTableData extends DataClass
       activeDraftId: data.activeDraftId.present
           ? data.activeDraftId.value
           : this.activeDraftId,
+      scheduleZoom: data.scheduleZoom.present
+          ? data.scheduleZoom.value
+          : this.scheduleZoom,
+      fontSize: data.fontSize.present ? data.fontSize.value : this.fontSize,
     );
   }
 
@@ -356,7 +425,9 @@ class AppSettingsTableData extends DataClass
           ..write('startHour: $startHour, ')
           ..write('endHour: $endHour, ')
           ..write('activeDays: $activeDays, ')
-          ..write('activeDraftId: $activeDraftId')
+          ..write('activeDraftId: $activeDraftId, ')
+          ..write('scheduleZoom: $scheduleZoom, ')
+          ..write('fontSize: $fontSize')
           ..write(')'))
         .toString();
   }
@@ -371,6 +442,8 @@ class AppSettingsTableData extends DataClass
     endHour,
     activeDays,
     activeDraftId,
+    scheduleZoom,
+    fontSize,
   );
   @override
   bool operator ==(Object other) =>
@@ -383,7 +456,9 @@ class AppSettingsTableData extends DataClass
           other.startHour == this.startHour &&
           other.endHour == this.endHour &&
           other.activeDays == this.activeDays &&
-          other.activeDraftId == this.activeDraftId);
+          other.activeDraftId == this.activeDraftId &&
+          other.scheduleZoom == this.scheduleZoom &&
+          other.fontSize == this.fontSize);
 }
 
 class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
@@ -395,6 +470,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
   final Value<int> endHour;
   final Value<List<String>> activeDays;
   final Value<String?> activeDraftId;
+  final Value<double> scheduleZoom;
+  final Value<int> fontSize;
   const AppSettingsTableCompanion({
     this.id = const Value.absent(),
     this.term = const Value.absent(),
@@ -404,6 +481,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.endHour = const Value.absent(),
     this.activeDays = const Value.absent(),
     this.activeDraftId = const Value.absent(),
+    this.scheduleZoom = const Value.absent(),
+    this.fontSize = const Value.absent(),
   });
   AppSettingsTableCompanion.insert({
     this.id = const Value.absent(),
@@ -414,6 +493,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     required int endHour,
     required List<String> activeDays,
     this.activeDraftId = const Value.absent(),
+    this.scheduleZoom = const Value.absent(),
+    this.fontSize = const Value.absent(),
   }) : term = Value(term),
        theme = Value(theme),
        gridStyle = Value(gridStyle),
@@ -429,6 +510,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Expression<int>? endHour,
     Expression<String>? activeDays,
     Expression<String>? activeDraftId,
+    Expression<double>? scheduleZoom,
+    Expression<int>? fontSize,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -439,6 +522,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       if (endHour != null) 'end_hour': endHour,
       if (activeDays != null) 'active_days': activeDays,
       if (activeDraftId != null) 'active_draft_id': activeDraftId,
+      if (scheduleZoom != null) 'schedule_zoom': scheduleZoom,
+      if (fontSize != null) 'font_size': fontSize,
     });
   }
 
@@ -451,6 +536,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Value<int>? endHour,
     Value<List<String>>? activeDays,
     Value<String?>? activeDraftId,
+    Value<double>? scheduleZoom,
+    Value<int>? fontSize,
   }) {
     return AppSettingsTableCompanion(
       id: id ?? this.id,
@@ -461,6 +548,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       endHour: endHour ?? this.endHour,
       activeDays: activeDays ?? this.activeDays,
       activeDraftId: activeDraftId ?? this.activeDraftId,
+      scheduleZoom: scheduleZoom ?? this.scheduleZoom,
+      fontSize: fontSize ?? this.fontSize,
     );
   }
 
@@ -493,6 +582,12 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     if (activeDraftId.present) {
       map['active_draft_id'] = Variable<String>(activeDraftId.value);
     }
+    if (scheduleZoom.present) {
+      map['schedule_zoom'] = Variable<double>(scheduleZoom.value);
+    }
+    if (fontSize.present) {
+      map['font_size'] = Variable<int>(fontSize.value);
+    }
     return map;
   }
 
@@ -506,7 +601,9 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
           ..write('startHour: $startHour, ')
           ..write('endHour: $endHour, ')
           ..write('activeDays: $activeDays, ')
-          ..write('activeDraftId: $activeDraftId')
+          ..write('activeDraftId: $activeDraftId, ')
+          ..write('scheduleZoom: $scheduleZoom, ')
+          ..write('fontSize: $fontSize')
           ..write(')'))
         .toString();
   }
@@ -2494,6 +2591,8 @@ typedef $$AppSettingsTableTableCreateCompanionBuilder =
       required int endHour,
       required List<String> activeDays,
       Value<String?> activeDraftId,
+      Value<double> scheduleZoom,
+      Value<int> fontSize,
     });
 typedef $$AppSettingsTableTableUpdateCompanionBuilder =
     AppSettingsTableCompanion Function({
@@ -2505,6 +2604,8 @@ typedef $$AppSettingsTableTableUpdateCompanionBuilder =
       Value<int> endHour,
       Value<List<String>> activeDays,
       Value<String?> activeDraftId,
+      Value<double> scheduleZoom,
+      Value<int> fontSize,
     });
 
 class $$AppSettingsTableTableFilterComposer
@@ -2554,6 +2655,16 @@ class $$AppSettingsTableTableFilterComposer
 
   ColumnFilters<String> get activeDraftId => $composableBuilder(
     column: $table.activeDraftId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get scheduleZoom => $composableBuilder(
+    column: $table.scheduleZoom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fontSize => $composableBuilder(
+    column: $table.fontSize,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2606,6 +2717,16 @@ class $$AppSettingsTableTableOrderingComposer
     column: $table.activeDraftId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get scheduleZoom => $composableBuilder(
+    column: $table.scheduleZoom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fontSize => $composableBuilder(
+    column: $table.fontSize,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableTableAnnotationComposer
@@ -2645,6 +2766,14 @@ class $$AppSettingsTableTableAnnotationComposer
     column: $table.activeDraftId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<double> get scheduleZoom => $composableBuilder(
+    column: $table.scheduleZoom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get fontSize =>
+      $composableBuilder(column: $table.fontSize, builder: (column) => column);
 }
 
 class $$AppSettingsTableTableTableManager
@@ -2692,6 +2821,8 @@ class $$AppSettingsTableTableTableManager
                 Value<int> endHour = const Value.absent(),
                 Value<List<String>> activeDays = const Value.absent(),
                 Value<String?> activeDraftId = const Value.absent(),
+                Value<double> scheduleZoom = const Value.absent(),
+                Value<int> fontSize = const Value.absent(),
               }) => AppSettingsTableCompanion(
                 id: id,
                 term: term,
@@ -2701,6 +2832,8 @@ class $$AppSettingsTableTableTableManager
                 endHour: endHour,
                 activeDays: activeDays,
                 activeDraftId: activeDraftId,
+                scheduleZoom: scheduleZoom,
+                fontSize: fontSize,
               ),
           createCompanionCallback:
               ({
@@ -2712,6 +2845,8 @@ class $$AppSettingsTableTableTableManager
                 required int endHour,
                 required List<String> activeDays,
                 Value<String?> activeDraftId = const Value.absent(),
+                Value<double> scheduleZoom = const Value.absent(),
+                Value<int> fontSize = const Value.absent(),
               }) => AppSettingsTableCompanion.insert(
                 id: id,
                 term: term,
@@ -2721,6 +2856,8 @@ class $$AppSettingsTableTableTableManager
                 endHour: endHour,
                 activeDays: activeDays,
                 activeDraftId: activeDraftId,
+                scheduleZoom: scheduleZoom,
+                fontSize: fontSize,
               ),
           withReferenceMapper: (p0) => p0
               .map(

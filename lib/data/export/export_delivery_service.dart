@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -69,6 +70,24 @@ class ExportDeliveryService {
     return const ExportOutcome(
       completed: true,
       message: 'Imagen PNG lista para guardar o compartir.',
+    );
+  }
+
+  /// Construye el visor interactivo de paginas PDF dentro de la aplicacion.
+  Widget buildPdfPreviewWidget({
+    required Future<Uint8List> Function(PdfPageFormat format) onLayout,
+    required PdfPageFormat initialFormat,
+    required String documentName,
+  }) {
+    return PdfPreview(
+      build: onLayout,
+      initialPageFormat: initialFormat,
+      pdfFileName: documentName,
+      useActions: false,
+      canChangePageFormat: false,
+      canChangeOrientation: false,
+      canDebug: false,
+      loadingWidget: const Center(child: CircularProgressIndicator()),
     );
   }
 

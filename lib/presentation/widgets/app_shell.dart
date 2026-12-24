@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/domain/services/schedule_calculator.dart';
@@ -63,6 +64,10 @@ class AppShell extends ConsumerWidget {
       showSettingsDialog(context);
       return;
     }
+    if (section == AppSection.about) {
+      showAboutDialogModal(context);
+      return;
+    }
     ref.read(currentSectionProvider.notifier).select(section);
   }
 
@@ -71,7 +76,12 @@ class AppShell extends ConsumerWidget {
     final palette = AppPalette.of(context);
     final currentSection = ref.watch(currentSectionProvider);
     final rightSidebarOpen = ref.watch(rightSidebarOpenProvider);
+    final leftExpanded = ref.watch(leftSidebarExpandedProvider);
+    final summaryPopoverOpen = ref.watch(summaryPopoverOpenProvider);
     final storageNotice = ref.watch(databaseStorageNoticeProvider);
+    final media = MediaQuery.of(context);
+    final fontScaleFactor =
+        snapshot.settings.fontSize / AppConstants.defaultFontSize;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -85,7 +95,11 @@ class AppShell extends ConsumerWidget {
           isWideDesktop: isWideDesktop,
         );
 
-        return Scaffold(
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: TextScaler.linear(fontScaleFactor),
+          ),
+          child: Scaffold(
           appBar: _buildAppBar(
             context,
             ref,
@@ -113,11 +127,30 @@ class AppShell extends ConsumerWidget {
                 child: Row(
                   children: [
                     if (isWideDesktop)
-                      _DesktopLeftSidebar(
-                        currentSection: currentSection,
-                        metrics: metrics,
-                        onSelect: (section) =>
-                            _handleNavSelect(context, ref, section),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: _DesktopLeftSidebar(
+                          currentSection: currentSection,
+                          metrics: metrics,
+                          isExpanded: leftExpanded,
+                          summaryPopoverOpen: summaryPopoverOpen,
+                          onToggleExpanded: () {
+                            final nextExpanded = !leftExpanded;
+                            if (nextExpanded && summaryPopoverOpen) {
+                              ref
+                                  .read(summaryPopoverOpenProvider.notifier)
+                                  .setOpen(false);
+                            }
+                            ref
+                                .read(leftSidebarExpandedProvider.notifier)
+                                .setExpanded(nextExpanded);
+                          },
+                          onToggleSummaryPopover: () => ref
+                              .read(summaryPopoverOpenProvider.notifier)
+                              .toggle(),
+                          onSelect: (section) =>
+                              _handleNavSelect(context, ref, section),
+                        ),
                       )
                     else if (isMediumTablet)
                       NavigationRail(
@@ -140,18 +173,103 @@ class AppShell extends ConsumerWidget {
                             )
                             .toList(growable: false),
                       ),
-                    Expanded(child: bodyContent),
-                    if (isWideDesktop &&
-                        currentSection == AppSection.schedule &&
-                        rightSidebarOpen)
-                      SizedBox(
-                        width: 295,
-                        child: MateriasGruposPanel(
-                          snapshot: snapshot,
-                          onClose: () => ref
-                              .read(rightSidebarOpenProvider.notifier)
-                              .setOpen(false),
+                    Expanded(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 170),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: child,
+                            ),
+                            child: KeyedSubtree(
+                              key: ValueKey(currentSection),
+                              child: bodyContent,
+                            ),
+                          ),
+                          Positioned(
+                            left: 12,
+                            bottom: 12,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, anim) => FadeTransition(
+                                opacity: anim,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(begin: 0.94, end: 1.0)
+                                      .animate(anim),
+                                  alignment: Alignment.bottomLeft,
+                                  child: child,
+                                ),
+                              ),
+                              child: (isWideDesktop &&
+                                      !leftExpanded &&
+                                      summaryPopoverOpen)
+                                  ? Material(
+                                      key: const ValueKey(
+                                        'floating_summary_card',
+                                      ),
+                                      elevation: 10,
+                                      shadowColor:
+                                          Colors.black.withValues(alpha: 0.35),
+                                      color: palette.bgCard,
+                                      clipBehavior: Clip.antiAlias,
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: SizedBox(
+                                        width: 260,
+                                        child: ResumenCargaCard(
+                                          metrics: metrics,
+                                        ),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isWideDesktop)
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SizeTransition(
+                            sizeFactor: anim,
+                            axis: Axis.horizontal,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: child,
+                          ),
                         ),
+                        child: (currentSection == AppSection.schedule &&
+                                rightSidebarOpen)
+                            ? Padding(
+                                key: const ValueKey('right_sidebar_panel'),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6),
+                                child: UnconstrainedBox(
+                                  constrainedAxis: Axis.vertical,
+                                  alignment: Alignment.centerLeft,
+                                  clipBehavior: Clip.hardEdge,
+                                  child: SizedBox(
+                                    width: 295,
+                                    child: MateriasGruposPanel(
+                                      snapshot: snapshot,
+                                      onClose: () => ref
+                                          .read(
+                                            rightSidebarOpenProvider.notifier,
+                                          )
+                                          .setOpen(false),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
                   ],
                 ),
@@ -189,6 +307,7 @@ class AppShell extends ConsumerWidget {
                   ],
                 )
               : null,
+        ),
         );
       },
     );
@@ -336,45 +455,285 @@ class _DesktopLeftSidebar extends StatelessWidget {
   const _DesktopLeftSidebar({
     required this.currentSection,
     required this.metrics,
+    required this.isExpanded,
+    required this.summaryPopoverOpen,
+    required this.onToggleExpanded,
+    required this.onToggleSummaryPopover,
     required this.onSelect,
   });
 
   final AppSection currentSection;
   final ScheduleMetrics metrics;
+  final bool isExpanded;
+  final bool summaryPopoverOpen;
+  final VoidCallback onToggleExpanded;
+  final VoidCallback onToggleSummaryPopover;
   final ValueChanged<AppSection> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
 
-    return Container(
-      width: 280,
-      decoration: BoxDecoration(
-        color: palette.sidebarBg,
-        border: Border(right: BorderSide(color: palette.sidebarBorder)),
-      ),
-      child: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(12),
+    // Se separa AnimatedContainer (solo ancho) de Container/DecoratedBox para
+    // evitar que el color del panel izquierdo tarde mas que el resto al cambiar tema.
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      width: isExpanded ? 276 : 74,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: palette.sidebarBg,
+          borderRadius: const BorderRadius.only(
+            topRight: Radius.circular(18),
+            bottomRight: Radius.circular(18),
+          ),
+          border: Border(
+            top: BorderSide(color: palette.sidebarBorder),
+            right: BorderSide(color: palette.sidebarBorder),
+            bottom: BorderSide(color: palette.sidebarBorder),
+          ),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final showExpanded = isExpanded && constraints.maxWidth >= 205;
+
+            return Column(
               children: [
-                for (final item in AppShell._navItems)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: _SidebarNavButton(
-                      label: item.label,
-                      icon: item.icon,
-                      selected: item.section == currentSection,
-                      onTap: () => onSelect(item.section),
-                    ),
+                // Cabecera del menu tipo hamburguesa
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    showExpanded ? 14 : 10,
+                    10,
+                    showExpanded ? 10 : 10,
+                    6,
                   ),
-                const SizedBox(height: 12),
-                ResumenCargaCard(metrics: metrics),
+                  child: showExpanded
+                      ? Row(
+                          children: [
+                            Text(
+                              'Menu',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.6,
+                                color: palette.textMuted,
+                              ),
+                            ),
+                            const Spacer(),
+                            IconButton(
+                              tooltip: 'Plegar menu',
+                              onPressed: onToggleExpanded,
+                              icon: Icon(
+                                Icons.menu_open_rounded,
+                                size: 22,
+                                color: palette.sidebarText,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Center(
+                          child: Tooltip(
+                            message: 'Desplegar menu',
+                            child: _SidebarIconBoxButton(
+                              icon: Icons.menu_rounded,
+                              selected: false,
+                              onTap: onToggleExpanded,
+                            ),
+                          ),
+                        ),
+                ),
+                Divider(height: 1, color: palette.sidebarBorder),
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: showExpanded ? 12 : 10,
+                      vertical: 10,
+                    ),
+                    children: [
+                      for (final item in AppShell._navItems)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: showExpanded
+                              ? _SidebarNavButton(
+                                  label: item.label,
+                                  icon: item.icon,
+                                  selected: item.section == currentSection,
+                                  onTap: () => onSelect(item.section),
+                                )
+                              : Center(
+                                  child: Tooltip(
+                                    message: item.label,
+                                    child: _SidebarIconBoxButton(
+                                      icon: item.icon,
+                                      selected: item.section == currentSection,
+                                      onTap: () => onSelect(item.section),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: palette.sidebarBorder),
+                // Resumen de Carga fijado en la parte inferior con transicion fluida
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, anim) => FadeTransition(
+                      opacity: anim,
+                      child: child,
+                    ),
+                    child: showExpanded
+                        ? UnconstrainedBox(
+                            key: const ValueKey('expanded_summary'),
+                            constrainedAxis: Axis.vertical,
+                            alignment: Alignment.bottomLeft,
+                            clipBehavior: Clip.hardEdge,
+                            child: SizedBox(
+                              width: 275,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: ResumenCargaCard(metrics: metrics),
+                              ),
+                            ),
+                          )
+                        : Padding(
+                            key: const ValueKey('collapsed_summary_btn'),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Center(
+                              child: Tooltip(
+                                message: summaryPopoverOpen
+                                    ? 'Ocultar Resumen de Carga'
+                                    : 'Mostrar Resumen de Carga',
+                                child: _SidebarSummaryToggleButton(
+                                  active: summaryPopoverOpen,
+                                  hasCollisions: metrics.hasCollisions,
+                                  onTap: onToggleSummaryPopover,
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
               ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarIconBoxButton extends StatelessWidget {
+  const _SidebarIconBoxButton({
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+
+    return Material(
+      color: selected ? palette.accentLight : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: selected
+                ? Border.all(
+                    color: palette.accentPrimary.withValues(alpha: 0.45),
+                  )
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            icon,
+            size: 24,
+            color: selected ? palette.accentPrimary : palette.sidebarText,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarSummaryToggleButton extends StatelessWidget {
+  const _SidebarSummaryToggleButton({
+    required this.active,
+    required this.hasCollisions,
+    required this.onTap,
+  });
+
+  final bool active;
+  final bool hasCollisions;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final statusColor = hasCollisions ? palette.danger : palette.success;
+
+    return Material(
+      color: active
+          ? palette.accentLight
+          : palette.bgCard.withValues(alpha: 0.45),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: active ? palette.accentPrimary : palette.borderColor,
+              width: active ? 1.6 : 1.0,
             ),
           ),
-        ],
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                active
+                    ? Icons.analytics_rounded
+                    : Icons.analytics_outlined,
+                size: 24,
+                color: active ? palette.accentPrimary : palette.sidebarText,
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: palette.sidebarBg, width: 1.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

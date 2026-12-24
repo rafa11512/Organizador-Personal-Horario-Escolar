@@ -32,6 +32,8 @@ class JsonBackupService {
         'startHour': snapshot.settings.startHour,
         'endHour': snapshot.settings.endHour,
         'activeDays': snapshot.settings.activeDays,
+        'scheduleZoom': snapshot.settings.scheduleZoom,
+        'fontSize': snapshot.settings.fontSize,
       },
       'activeDraftId': snapshot.settings.activeDraftId,
       'selectedGroupIds': snapshot.selectedGroupIds,
@@ -337,6 +339,23 @@ class JsonBackupService {
             .where(parsedDays.contains)
             .toList(growable: false);
 
+    final scheduleZoom = rawSettings != null
+        ? _readDoubleInRange(
+            rawSettings['scheduleZoom'],
+            min: AppConstants.minScheduleZoom,
+            max: AppConstants.maxScheduleZoom,
+            fallback: AppConstants.defaultScheduleZoom,
+          )
+        : AppConstants.defaultScheduleZoom;
+    final fontSize = rawSettings != null
+        ? _readIntInRange(
+            rawSettings['fontSize'],
+            min: AppConstants.minFontSize,
+            max: AppConstants.maxFontSize,
+            fallback: AppConstants.defaultFontSize,
+          )
+        : AppConstants.defaultFontSize;
+
     final rawTheme = _readOptionalString(
       decoded['theme'],
       fallback: AppConstants.defaultTheme,
@@ -425,6 +444,8 @@ class JsonBackupService {
         endHour: endHour,
         activeDays: activeDays,
         activeDraftId: activeDraftId,
+        scheduleZoom: scheduleZoom,
+        fontSize: fontSize,
       ),
       subjects: subjects,
       drafts: drafts,
@@ -466,6 +487,19 @@ class JsonBackupService {
     if (value is num) {
       final v = value.toInt();
       if (v >= min && v <= max) return v;
+    }
+    return fallback;
+  }
+
+  static double _readDoubleInRange(
+    Object? value, {
+    required double min,
+    required double max,
+    required double fallback,
+  }) {
+    if (value is num) {
+      final v = value.toDouble();
+      if (v.isFinite && v >= min && v <= max) return v;
     }
     return fallback;
   }

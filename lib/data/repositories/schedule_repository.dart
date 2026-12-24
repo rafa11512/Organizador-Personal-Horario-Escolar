@@ -194,6 +194,14 @@ class ScheduleRepository {
               endHour: settingsRow.endHour,
               activeDays: List.unmodifiable(settingsRow.activeDays),
               activeDraftId: resolvedActiveDraftId,
+              scheduleZoom: settingsRow.scheduleZoom.clamp(
+                AppConstants.minScheduleZoom,
+                AppConstants.maxScheduleZoom,
+              ),
+              fontSize: settingsRow.fontSize.clamp(
+                AppConstants.minFontSize,
+                AppConstants.maxFontSize,
+              ),
             )
           : AppSettingsModel(
               term: AppConstants.defaultTerm,
@@ -203,6 +211,8 @@ class ScheduleRepository {
               endHour: AppConstants.defaultEndHour,
               activeDays: AppConstants.defaultActiveDays,
               activeDraftId: resolvedActiveDraftId,
+              scheduleZoom: AppConstants.defaultScheduleZoom,
+              fontSize: AppConstants.defaultFontSize,
             );
 
       return ScheduleSnapshot(
@@ -352,6 +362,18 @@ class ScheduleRepository {
               endHour: snapshot.settings.endHour,
               activeDays: snapshot.settings.activeDays,
               activeDraftId: Value(snapshot.settings.activeDraftId),
+              scheduleZoom: Value(
+                snapshot.settings.scheduleZoom.clamp(
+                  AppConstants.minScheduleZoom,
+                  AppConstants.maxScheduleZoom,
+                ),
+              ),
+              fontSize: Value(
+                snapshot.settings.fontSize.clamp(
+                  AppConstants.minFontSize,
+                  AppConstants.maxFontSize,
+                ),
+              ),
             ),
           );
     });
@@ -697,7 +719,17 @@ class ScheduleRepository {
     int? startHour,
     int? endHour,
     List<String>? activeDays,
+    double? scheduleZoom,
+    int? fontSize,
   }) {
+    final normalizedZoom = scheduleZoom?.clamp(
+      AppConstants.minScheduleZoom,
+      AppConstants.maxScheduleZoom,
+    );
+    final normalizedFontSize = fontSize?.clamp(
+      AppConstants.minFontSize,
+      AppConstants.maxFontSize,
+    );
     return (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
         .write(
       AppSettingsTableCompanion(
@@ -708,6 +740,12 @@ class ScheduleRepository {
         endHour: endHour != null ? Value(endHour) : const Value.absent(),
         activeDays:
             activeDays != null ? Value(activeDays) : const Value.absent(),
+        scheduleZoom: normalizedZoom != null
+            ? Value(normalizedZoom)
+            : const Value.absent(),
+        fontSize: normalizedFontSize != null
+            ? Value(normalizedFontSize)
+            : const Value.absent(),
       ),
     );
   }

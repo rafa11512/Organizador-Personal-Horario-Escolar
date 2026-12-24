@@ -50,12 +50,16 @@ Al elegir otra combinacion o cambiar de borrador, los colores por materia facili
 
 ---
 
-### Configuracion flotante y Gestor de Materias
-El boton **Configuracion** abre una ventana flotante sobre la vista actual para ajustar periodo, dias visibles, rango de horas, 7 temas completos, 4 estilos de cuadricula y respaldos. Desde **Gestor de Materias** se administran materias, colores, grupos y reportes PDF.
+### Configuracion flotante, Gestor de Materias y Ranking de Profesores
+El boton **Configuracion** abre una ventana flotante sobre la vista actual para ajustar periodo, dias visibles, rango de horas, 7 temas completos, tamano numerico de letra (`11` a `18`), 4 estilos de cuadricula con vista previa en vivo (`Estandar` por defecto) y respaldos. **Acerca de** tambien se abre como ventana flotante con acceso al repositorio.
 
-| Ventana flotante de Configuracion | Gestor de Materias y Grupos |
+| Ventana flotante de Configuracion | Gestor de Materias (encabezado fijo) |
 | :---: | :---: |
 | ![Ventana flotante de configuracion](docs/screenshots/desktop_configuracion_modal.png) | ![Gestor de materias y grupos](docs/screenshots/desktop_gestor_materias.png) |
+
+Desde **Ranking de Profesores** puedes alternar entre **Lista** estructurada o cuadricula (**Grande**, **Mediana**, **Chica**), destacando con borde dorado a los docentes calificados con **5.0 estrellas**.
+
+![Ranking de profesores en vista lista con docentes de 5 estrellas destacados](docs/screenshots/desktop_ranking_profesores.png)
 
 ---
 
@@ -79,20 +83,19 @@ La interfaz se adapta automaticamente con barra de navegacion inferior, interrup
 ## Funcionalidades principales (v2.0)
 
 ### Planificacion y control visual
-- **Interfaz responsiva multiplataforma:** barra lateral y arbol de grupos en escritorio; `NavigationRail` en tableta; barra inferior, vista diaria o semanal y panel deslizable en Android.
+- **Interfaz responsiva multiplataforma:** barra lateral izquierda plegable (modo completo o compacto solo con iconos y tarjeta flotante de `Resumen de Carga`), arbol de grupos en escritorio; `NavigationRail` en tableta; barra inferior, vista diaria o semanal y panel deslizable en Android.
 - **Deteccion automatica de empalmes:** identifica colisiones entre horarios seleccionados y divide visualmente los bloques superpuestos en columnas paralelas.
-- **Metricas en tiempo real:** materias activas, horas por semana, creditos totales, promedio de profesores, horas muertas y estado de empalmes.
+- **Metricas en tiempo real y zoom persistente:** materias activas, horas por semana, creditos totales, promedio de profesores, horas muertas, estado de empalmes y nivel de zoom calibrado guardado en la base de datos.
 
 ### Gestion academica y comparacion
-- **Gestor de Materias y Grupos:** alta, edicion y borrado en cascada de materias (codigo, paleta de 30 colores, creditos, horas/semana) y grupos (clave, aula, docente y multiples bloques horarios).
-- **Ranking de Profesores:** evaluacion de docentes con calificacion de 1 a 5 estrellas, nivel de dificultad, etiquetas y resenas.
-- **Gestor de Borradores:** creacion (con o sin copia de seleccion), renombrado, cambio rapido y eliminacion protegida.
+- **Gestor de Materias y Grupos:** barra superior estatica al desplazarse, alta, edicion y borrado en cascada de materias (codigo, paleta de 30 colores, creditos, horas/semana) y grupos (clave, aula, docente y multiples bloques horarios).
+- **Ranking de Profesores:** selector de vista (**Lista**, **Cuadricula grande**, **Cuadricula mediana**, **Cuadricula chica**), resaltado dorado para docentes de 5.0 estrellas, evaluacion de dificultad, etiquetas y resenas.
+- **Gestor de Borradores:** selector en lista estructurada, creacion (con o sin copia de seleccion), renombrado, cambio rapido y eliminacion protegida.
 
 ### Personalizacion, respaldos y exportacion nativa
-- **Temas y estilos de cuadricula:** alternancia rapida Oscuro/Claro en cabecera, 7 temas completos en Configuracion (`Oscuro`, `Claro`, `Cyberpunk`, `Dracula`, `Pastel`, `Nordic`, `Retro Sepia`) y 4 estilos de cuadricula (`Estandar`, `Glassmorphism`, `Redondeado`, `Puntos Minimalistas`).
+- **Temas, tipografia y estilos de cuadricula:** alternancia rapida Oscuro/Claro en cabecera, 7 temas completos en Configuracion (`Oscuro`, `Claro`, `Cyberpunk`, `Dracula`, `Pastel`, `Nordic`, `Retro Sepia`), selector numerico de tamano de letra para la vista principal (`11` a `18`, normal `14`) y 4 estilos de cuadricula (`Estandar` por defecto, `Glassmorphism`, `Redondeado`, `Puntos Minimalistas`) con recuadro de vista previa.
 - **Base de datos SQLite local (`Drift`):** guardado automatico en `horario.db`. En Windows portable intenta guardar junto al `.exe` y usa `%APPDATA%` como respaldo automatico si la carpeta es de solo lectura.
-- **Exportacion PNG HD:** captura completa del horario fuera de scroll lista para compartir o guardar.
-- **Exportacion PDF (1 hoja y catalogo):** impresion o guardado directo en PDF del horario semanal y del catalogo completo de materias, con fuentes Roboto integradas sin conexion.
+- **Vista previa flotante de exportacion PNG HD y PDF:** previsualizacion interactiva antes de guardar imagen PNG o documento PDF (1 hoja y catalogo de materias), impresion directa y notificacion verde de confirmacion al guardar.
 - **Copias de seguridad JSON:** exportacion e importacion compatible con respaldos de la version web `v1` (incluyendo limpieza de BOM UTF-8).
 
 ---

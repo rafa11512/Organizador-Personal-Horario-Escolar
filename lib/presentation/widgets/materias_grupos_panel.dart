@@ -38,11 +38,22 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
     final selectedSet = widget.snapshot.selectedGroupIds.toSet();
 
     return Container(
+      clipBehavior: widget.isBottomSheet ? Clip.none : Clip.antiAlias,
       decoration: BoxDecoration(
         color: widget.isBottomSheet ? palette.bgCard : palette.sidebarBg,
+        borderRadius: widget.isBottomSheet
+            ? null
+            : const BorderRadius.only(
+                topLeft: Radius.circular(18),
+                bottomLeft: Radius.circular(18),
+              ),
         border: widget.isBottomSheet
             ? null
-            : Border(left: BorderSide(color: palette.sidebarBorder)),
+            : Border(
+                top: BorderSide(color: palette.sidebarBorder),
+                left: BorderSide(color: palette.sidebarBorder),
+                bottom: BorderSide(color: palette.sidebarBorder),
+              ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,6 +121,7 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                           .length;
 
                       return Container(
+                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
                           color: palette.subjectCardBg,
                           borderRadius: BorderRadius.circular(10),
@@ -118,83 +130,103 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: () {
-                                setState(() {
-                                  if (isCollapsed) {
-                                    _collapsedSubjectIds.remove(subject.id);
-                                  } else {
-                                    _collapsedSubjectIds.add(subject.id);
-                                  }
-                                });
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 9,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 10,
-                                      height: 10,
-                                      decoration: BoxDecoration(
-                                        color: subjectColor,
-                                        shape: BoxShape.circle,
+                            Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () {
+                                  setState(() {
+                                    if (isCollapsed) {
+                                      _collapsedSubjectIds.remove(subject.id);
+                                    } else {
+                                      _collapsedSubjectIds.add(subject.id);
+                                    }
+                                  });
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 9,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: subjectColor,
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            subject.name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: palette.textMain,
-                                            ),
-                                          ),
-                                          if (subject.code.isNotEmpty)
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
                                             Text(
-                                              '${subject.code} - $activeCount/${subject.groups.length} act.',
+                                              subject.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 11,
-                                                color: palette.textMuted,
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                                color: palette.textMain,
                                               ),
                                             ),
-                                        ],
+                                            if (subject.code.isNotEmpty)
+                                              Text(
+                                                '${subject.code} - $activeCount/${subject.groups.length} act.',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: palette.textMuted,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    Icon(
-                                      isCollapsed
-                                          ? Icons.keyboard_arrow_down
-                                          : Icons.keyboard_arrow_up,
-                                      size: 18,
-                                      color: palette.textMuted,
-                                    ),
-                                  ],
+                                      AnimatedRotation(
+                                        turns: isCollapsed ? 0.5 : 0.0,
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        curve: Curves.easeOutCubic,
+                                        child: Icon(
+                                          Icons.keyboard_arrow_up,
+                                          size: 18,
+                                          color: palette.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                            if (!isCollapsed && subject.groups.isNotEmpty) ...[
-                              Divider(
-                                height: 1,
-                                color: palette.subjectCardBorder,
-                              ),
-                              for (final group in subject.groups)
-                                _GroupSwitchTile(
-                                  group: group,
-                                  isSelected: selectedSet.contains(group.id),
-                                  accentColor: subjectColor,
-                                  onChanged: (_) => _toggleGroup(group.id),
-                                ),
-                            ],
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.topCenter,
+                              child: (!isCollapsed && subject.groups.isNotEmpty)
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Divider(
+                                          height: 1,
+                                          color: palette.subjectCardBorder,
+                                        ),
+                                        for (final group in subject.groups)
+                                          _GroupSwitchTile(
+                                            group: group,
+                                            isSelected:
+                                                selectedSet.contains(group.id),
+                                            accentColor: subjectColor,
+                                            onChanged: (_) =>
+                                                _toggleGroup(group.id),
+                                          ),
+                                      ],
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
                           ],
                         ),
                       );

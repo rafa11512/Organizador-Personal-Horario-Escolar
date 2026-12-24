@@ -55,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration {
@@ -64,7 +64,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createAll();
       },
       onUpgrade: (Migrator m, int from, int to) async {
-        // Migraciones incrementales futuras a partir de schemaVersion = 1.
+        if (from < 2) {
+          await m.addColumn(appSettingsTable, appSettingsTable.scheduleZoom);
+          await m.addColumn(appSettingsTable, appSettingsTable.fontSize);
+        }
       },
       beforeOpen: (OpeningDetails details) async {
         await customStatement('PRAGMA foreign_keys = ON;');

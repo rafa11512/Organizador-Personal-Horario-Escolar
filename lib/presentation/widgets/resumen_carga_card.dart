@@ -122,42 +122,44 @@ class ResumenCargaCard extends StatelessWidget {
           Divider(height: 16, color: palette.borderColor),
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  'Estado:',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: palette.textMuted),
-                ),
+              Text(
+                'Estado:',
+                style: TextStyle(fontSize: 12.5, color: palette.textMuted),
               ),
               const SizedBox(width: 8),
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      metrics.hasCollisions
-                          ? Icons.warning_amber_rounded
-                          : Icons.check_circle_outline,
-                      size: 16,
-                      color: metrics.hasCollisions
-                          ? palette.danger
-                          : palette.success,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        metrics.hasCollisions ? 'Con empalmes' : 'Sin empalmes',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: metrics.hasCollisions
-                              ? palette.danger
-                              : palette.success,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        metrics.hasCollisions
+                            ? Icons.warning_amber_rounded
+                            : Icons.check_circle_outline,
+                        size: 16,
+                        color: metrics.hasCollisions
+                            ? palette.danger
+                            : palette.success,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          metrics.hasCollisions
+                              ? 'Con empalmes'
+                              : 'Sin empalmes',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: metrics.hasCollisions
+                                ? palette.danger
+                                : palette.success,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],

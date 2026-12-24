@@ -28,9 +28,9 @@ void main() {
       await repo.ensureInitialized(seedJson: seedJson);
       final firstSnapshot = await repo.loadSnapshot();
 
-      expect(firstSnapshot.subjects, hasLength(1));
-      expect(firstSnapshot.drafts, hasLength(1));
-      expect(firstSnapshot.selectedGroupIds, ['grp-demo-a']);
+      expect(firstSnapshot.subjects, hasLength(6));
+      expect(firstSnapshot.drafts, hasLength(2));
+      expect(firstSnapshot.selectedGroupIds, contains('grp-calc-a'));
 
       // Modificar y volver a llamar ensureInitialized no debe resetear datos.
       await repo.updateSettings(term: '2027-1');
@@ -45,7 +45,7 @@ void main() {
 
       final subId = await repo.upsertSubject(
         code: 'ING-202',
-        name: 'Bases de Datos',
+        name: 'Teoria de Automatas',
         colorHex: '#6366f1',
         credits: 8,
         hoursPerWeek: 5,
@@ -58,7 +58,7 @@ void main() {
         professor: 'Dra. Ada',
         professorRating: 5.0,
         professorDifficulty: 'Media',
-        tags: ['SQL', 'Lab'],
+        tags: ['Automatas', 'Lab'],
         review: 'Excelente clase',
         schedule: const [
           ScheduleSlotModel(
@@ -72,27 +72,27 @@ void main() {
 
       await repo.toggleGroupInActiveDraft(grpId);
       var snapshot = await repo.loadSnapshot();
-      expect(snapshot.subjects, hasLength(2));
+      expect(snapshot.subjects, hasLength(7));
       expect(snapshot.selectedGroupIds, contains(grpId));
 
       // Actualizar materia no debe borrar su grupo.
       await repo.upsertSubject(
         id: subId,
         code: 'ING-202',
-        name: 'Bases de Datos II',
+        name: 'Teoria de Automatas II',
         colorHex: '#6366f1',
         credits: 8,
         hoursPerWeek: 5,
       );
       snapshot = await repo.loadSnapshot();
       final updatedSub = snapshot.subjects.firstWhere((s) => s.id == subId);
-      expect(updatedSub.name, 'Bases de Datos II');
+      expect(updatedSub.name, 'Teoria de Automatas II');
       expect(updatedSub.groups, hasLength(1));
 
       // Borrar materia debe eliminar grupo, slots y seleccion del borrador en cascada.
       await repo.deleteSubject(subId);
       snapshot = await repo.loadSnapshot();
-      expect(snapshot.subjects, hasLength(1));
+      expect(snapshot.subjects, hasLength(6));
       expect(snapshot.selectedGroupIds, isNot(contains(grpId)));
 
       final remainingSlots = await db.select(db.scheduleSlots).get();
@@ -105,25 +105,26 @@ void main() {
     test('gestiona borradores, copia seleccion y protege ultimo borrador', () async {
       await repo.ensureInitialized(seedJson: seedJson);
 
-      final draft2Id = await repo.createDraft(
-        name: 'Plan B',
+      final draft3Id = await repo.createDraft(
+        name: 'Plan C',
         copyCurrentSelection: true,
       );
 
       var snapshot = await repo.loadSnapshot();
-      expect(snapshot.drafts, hasLength(2));
-      expect(snapshot.settings.activeDraftId, draft2Id);
-      expect(snapshot.selectedGroupIds, ['grp-demo-a']);
+      expect(snapshot.drafts, hasLength(3));
+      expect(snapshot.settings.activeDraftId, draft3Id);
+      expect(snapshot.selectedGroupIds, contains('grp-calc-a'));
 
-      await repo.renameDraft(draftId: draft2Id, newName: 'Turno Matutino');
-      await repo.toggleGroupInActiveDraft('grp-demo-b');
+      await repo.renameDraft(draftId: draft3Id, newName: 'Turno Matutino');
+      await repo.toggleGroupInActiveDraft('grp-calc-b');
 
       snapshot = await repo.loadSnapshot();
       expect(snapshot.activeDraft?.name, 'Turno Matutino');
-      expect(snapshot.selectedGroupIds, containsAll(['grp-demo-a', 'grp-demo-b']));
+      expect(snapshot.selectedGroupIds, containsAll(['grp-calc-a', 'grp-calc-b']));
 
-      // Eliminar Plan B vuelve al primer borrador.
-      expect(await repo.deleteDraft(draft2Id), isTrue);
+      // Eliminar Plan C vuelve al primer borrador.
+      expect(await repo.deleteDraft(draft3Id), isTrue);
+      expect(await repo.deleteDraft('draft-2'), isTrue);
       snapshot = await repo.loadSnapshot();
       expect(snapshot.drafts, hasLength(1));
       expect(snapshot.settings.activeDraftId, 'draft-1');
@@ -145,12 +146,12 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       await sub.cancel();
-      expect(emittedTerms, containsAllInOrder(['Semestre de Ejemplo', '2026-2']));
+      expect(emittedTerms, containsAllInOrder(['Semestre Ago - Dic 2026', '2026-2']));
 
       final exported = await repo.exportBackupJson();
       await repo.resetToSeed(seedJson);
       var resetSnapshot = await repo.loadSnapshot();
-      expect(resetSnapshot.settings.term, 'Semestre de Ejemplo');
+      expect(resetSnapshot.settings.term, 'Semestre Ago - Dic 2026');
 
       await repo.importBackupJson(exported);
       resetSnapshot = await repo.loadSnapshot();
@@ -238,11 +239,24 @@ void main() {
         'UPDATE app_settings_table SET active_draft_id = NULL WHERE id = 1;',
       );
       await repo.toggleGroupInActiveDraft('grp-inexistente');
-      await repo.toggleGroupInActiveDraft('grp-demo-b');
+      await repo.toggleGroupInActiveDraft('grp-calc-b');
 
       snap = await repo.loadSnapshot();
       expect(snap.settings.activeDraftId, 'draft-1');
-      expect(snap.selectedGroupIds, contains('grp-demo-b'));
+      expect(snap.selectedGroupIds, contains('grp-calc-b'));
+    });
+
+    test('updateSettings persiste scheduleZoom y fontSize en SQLite', () async {
+      await repo.ensureInitialized(seedJson: seedJson);
+
+      var snap = await repo.loadSnapshot();
+      expect(snap.settings.scheduleZoom, 1.0);
+      expect(snap.settings.fontSize, 14);
+
+      await repo.updateSettings(scheduleZoom: 0.8, fontSize: 16);
+      snap = await repo.loadSnapshot();
+      expect(snap.settings.scheduleZoom, 0.8);
+      expect(snap.settings.fontSize, 16);
     });
   });
 }

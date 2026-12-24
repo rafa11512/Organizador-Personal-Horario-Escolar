@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:horario_escolar/data/backup/json_backup_service.dart';
 import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
+import 'package:horario_escolar/presentation/widgets/app_notifications.dart';
 
 /// Acciones reutilizables para importar, exportar y restablecer respaldos JSON.
 class BackupActions {
@@ -17,7 +18,7 @@ class BackupActions {
       final outcome = await backupIo.exportJsonContent(jsonStr);
       if (!context.mounted) return;
       if (outcome.completed) {
-        messenger.showSnackBar(SnackBar(content: Text(outcome.message)));
+        showSuccessNotification(context, outcome.message);
       }
     } catch (err) {
       if (!context.mounted) return;
@@ -57,10 +58,9 @@ class BackupActions {
 
       final repo = await ref.read(scheduleRepositoryProvider.future);
       await repo.importBackupJson(rawJson);
+      ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Copia importada correctamente.')),
-      );
+      showSuccessNotification(context, 'Copia importada correctamente.');
     } on BackupFormatException catch (err) {
       if (!context.mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(err.message)));
@@ -108,10 +108,9 @@ class BackupActions {
         return;
       }
       await repo.resetToSeed(seedJson);
+      ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Datos restablecidos al ejemplo inicial.')),
-      );
+      showSuccessNotification(context, 'Datos restablecidos al ejemplo inicial.');
     } catch (err) {
       if (!context.mounted) return;
       messenger.showSnackBar(

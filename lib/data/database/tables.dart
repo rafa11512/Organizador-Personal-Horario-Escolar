@@ -30,6 +30,8 @@ class AppSettingsTable extends Table {
   IntColumn get endHour => integer()();
   TextColumn get activeDays => text().map(const StringListConverter())();
   TextColumn get activeDraftId => text().nullable()();
+  RealColumn get scheduleZoom => real().withDefault(const Constant(1.0))();
+  IntColumn get fontSize => integer().withDefault(const Constant(14))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
