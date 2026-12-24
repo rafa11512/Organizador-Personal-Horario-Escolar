@@ -359,6 +359,16 @@ class _ExportChip extends StatelessWidget {
 class ScheduleExportActions {
   ScheduleExportActions._();
 
+  static bool _capturingPng = false;
+
+  static String _sanitizeDocumentName(String raw) {
+    final cleaned = raw
+        .trim()
+        .replaceAll(RegExp(r'[\\/:*?"<>|]+'), '_')
+        .replaceAll(RegExp(r'\s+'), '_');
+    return cleaned.isEmpty ? 'Documento' : cleaned;
+  }
+
   /// Renderiza el horario completo fuera de pantalla y devuelve los bytes PNG.
   static Future<Uint8List> captureSchedulePngBytes(
     BuildContext context, {
@@ -425,6 +435,8 @@ class ScheduleExportActions {
     required ScheduleSnapshot snapshot,
     required ScheduleMetrics metrics,
   }) async {
+    if (_capturingPng) return;
+    _capturingPng = true;
     final messenger = ScaffoldMessenger.of(context);
     try {
       final pngBytes = await captureSchedulePngBytes(
@@ -485,6 +497,8 @@ class ScheduleExportActions {
       messenger.showSnackBar(
         SnackBar(content: Text('No se pudo exportar la imagen: $err')),
       );
+    } finally {
+      _capturingPng = false;
     }
   }
 
@@ -499,7 +513,7 @@ class ScheduleExportActions {
       context,
       ref,
       title: 'Vista previa - Horario Escolar (PDF)',
-      documentName: 'Horario_${snapshot.settings.term}',
+      documentName: _sanitizeDocumentName('Horario_${snapshot.settings.term}'),
       fileName: 'horario_escolar.pdf',
       initialFormat: PdfPageFormat.letter.landscape,
       buildBytes: (format) => SchedulePdfGenerator.buildSchedulePdfBytes(
@@ -520,7 +534,7 @@ class ScheduleExportActions {
       context,
       ref,
       title: 'Vista previa - Reporte de Materias (PDF)',
-      documentName: 'Catalogo_${snapshot.settings.term}',
+      documentName: _sanitizeDocumentName('Catalogo_${snapshot.settings.term}'),
       fileName: 'catalogo_materias.pdf',
       initialFormat: PdfPageFormat.letter,
       buildBytes: (format) => SchedulePdfGenerator.buildCatalogReportPdfBytes(
@@ -688,12 +702,24 @@ class _PdfPreviewModal extends StatefulWidget {
 
 class _PdfPreviewModalState extends State<_PdfPreviewModal> {
   bool _busy = false;
+  PdfPageFormat? _cachedFormat;
+  Future<Uint8List>? _cachedFuture;
+
+  Future<Uint8List> _loadPdfBytes(PdfPageFormat format) {
+    if (_cachedFuture != null && _cachedFormat == format) {
+      return _cachedFuture!;
+    }
+    _cachedFormat = format;
+    final future = widget.buildBytes(format);
+    _cachedFuture = future;
+    return future;
+  }
 
   Future<void> _handleSave() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final pdfBytes = await widget.buildBytes(widget.initialFormat);
+      final pdfBytes = await _loadPdfBytes(widget.initialFormat);
       final outcome = await widget.delivery.saveOrSharePdf(
         pdfBytes,
         suggestedFileName: widget.fileName,
@@ -716,7 +742,7 @@ class _PdfPreviewModalState extends State<_PdfPreviewModal> {
     setState(() => _busy = true);
     try {
       final outcome = await widget.delivery.previewAndPrintPdf(
-        onLayout: widget.buildBytes,
+        onLayout: _loadPdfBytes,
         initialFormat: widget.initialFormat,
         documentName: widget.documentName,
       );
@@ -739,7 +765,7 @@ class _PdfPreviewModalState extends State<_PdfPreviewModal> {
       title: widget.title,
       icon: Icons.picture_as_pdf_outlined,
       previewChild: widget.delivery.buildPdfPreviewWidget(
-        onLayout: widget.buildBytes,
+        onLayout: _loadPdfBytes,
         initialFormat: widget.initialFormat,
         documentName: widget.documentName,
       ) as Widget,

@@ -178,5 +178,64 @@ void main() {
       expect(catalogBytes.length, greaterThan(1000));
       expect(ascii.decode(catalogBytes.take(5).toList()), '%PDF-');
     });
+
+    test('buildCatalogReportPdfBytes divide en varias paginas una materia con muchos grupos', () async {
+      final theme = await SchedulePdfGenerator.loadPdfTheme(
+        regularFontBytes: regularFont,
+        boldFontBytes: boldFont,
+      );
+
+      final manyGroups = List.generate(
+        26,
+        (idx) => SubjectGroupModel(
+          id: 'grp-many-$idx',
+          subjectId: 'sub-many',
+          groupCode: 'G${idx + 1}',
+          classroom: 'Edificio B Salon ${100 + idx}',
+          professor: 'Profesor Titular Numero ${idx + 1}',
+          professorRating: 4.5,
+          professorDifficulty: 'Media',
+          tags: const ['Teoria', 'Practicas'],
+          review: '',
+          schedule: const [
+            ScheduleSlotModel(
+              id: 'slot-a',
+              day: 'Lun',
+              startMinutes: 420,
+              endMinutes: 540,
+            ),
+            ScheduleSlotModel(
+              id: 'slot-b',
+              day: 'Mie',
+              startMinutes: 420,
+              endMinutes: 540,
+            ),
+          ],
+        ),
+      );
+
+      final multiPageSnapshot = ScheduleSnapshot(
+        settings: sampleSnapshot.settings,
+        subjects: [
+          SubjectModel(
+            id: 'sub-many',
+            code: 'MULT-1',
+            name: 'Materia con Oferta Masiva',
+            colorHex: '#0ea5e9',
+            credits: 6,
+            hoursPerWeek: 4,
+            groups: manyGroups,
+          ),
+        ],
+        drafts: sampleSnapshot.drafts,
+      );
+
+      final bytes = await SchedulePdfGenerator.buildCatalogReportPdfBytes(
+        multiPageSnapshot,
+        themeOverride: theme,
+      );
+      expect(bytes.length, greaterThan(1500));
+      expect(ascii.decode(bytes.take(5).toList()), '%PDF-');
+    });
   });
 }

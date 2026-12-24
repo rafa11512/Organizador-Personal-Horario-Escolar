@@ -46,61 +46,82 @@ class ScheduleScreen extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompactScreen = constraints.maxWidth < 680;
+        final useScrollableLayout = constraints.maxHeight < 460;
+
+        final headerControls = <Widget>[
+          _ScheduleToolbar(
+            snapshot: snapshot,
+            metrics: metrics,
+            isWideDesktop: isWideDesktop,
+            isCompactScreen: isCompactScreen,
+            zoom: zoom,
+            mobileDayMode: mobileDayMode,
+            onOpenGroupsSheet: () => _openGroupsSheet(context),
+          ),
+          if (!isWideDesktop)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: ResumenCargaCard(metrics: metrics, compact: true),
+            ),
+          if (isCompactScreen && mobileDayMode)
+            _MobileDayPickerBar(
+              activeDays: activeDays,
+              selectedDay: selectedDay,
+              onSelect: (day) =>
+                  ref.read(selectedMobileDayProvider.notifier).select(day),
+            ),
+        ];
+
+        final scheduleSurface = Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Container(
+            decoration: BoxDecoration(
+              color: palette.bgCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: palette.borderColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: isCompactScreen && mobileDayMode
+                ? _SingleDayTimelineView(
+                    day: selectedDay,
+                    snapshot: snapshot,
+                    selectedEntries: selectedEntries,
+                    collidingGroupIds: metrics.collidingGroupIds,
+                    onTapSlot: (placed) =>
+                        _showSlotDetailDialog(context, ref, placed),
+                  )
+                : _WeeklyTimetableGrid(
+                    snapshot: snapshot,
+                    selectedEntries: selectedEntries,
+                    collidingGroupIds: metrics.collidingGroupIds,
+                    zoom: zoom,
+                    onTapSlot: (placed) =>
+                        _showSlotDetailDialog(context, ref, placed),
+                  ),
+          ),
+        );
+
+        if (useScrollableLayout) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...headerControls,
+                SizedBox(
+                  height: 280,
+                  child: scheduleSurface,
+                ),
+              ],
+            ),
+          );
+        }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ScheduleToolbar(
-              snapshot: snapshot,
-              metrics: metrics,
-              isWideDesktop: isWideDesktop,
-              isCompactScreen: isCompactScreen,
-              zoom: zoom,
-              mobileDayMode: mobileDayMode,
-              onOpenGroupsSheet: () => _openGroupsSheet(context),
-            ),
-            if (!isWideDesktop)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                child: ResumenCargaCard(metrics: metrics, compact: true),
-              ),
-            if (isCompactScreen && mobileDayMode)
-              _MobileDayPickerBar(
-                activeDays: activeDays,
-                selectedDay: selectedDay,
-                onSelect: (day) =>
-                    ref.read(selectedMobileDayProvider.notifier).select(day),
-              ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: palette.bgCard,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: palette.borderColor),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: isCompactScreen && mobileDayMode
-                      ? _SingleDayTimelineView(
-                          day: selectedDay,
-                          snapshot: snapshot,
-                          selectedEntries: selectedEntries,
-                          collidingGroupIds: metrics.collidingGroupIds,
-                          onTapSlot: (placed) =>
-                              _showSlotDetailDialog(context, ref, placed),
-                        )
-                      : _WeeklyTimetableGrid(
-                          snapshot: snapshot,
-                          selectedEntries: selectedEntries,
-                          collidingGroupIds: metrics.collidingGroupIds,
-                          zoom: zoom,
-                          onTapSlot: (placed) =>
-                              _showSlotDetailDialog(context, ref, placed),
-                        ),
-                ),
-              ),
-            ),
+            ...headerControls,
+            Expanded(child: scheduleSurface),
           ],
         );
       },
@@ -408,7 +429,7 @@ class _ScheduleToolbar extends ConsumerWidget {
                         visualDensity: VisualDensity.compact,
                         onPressed: zoom <= AppConstants.minScheduleZoom
                             ? null
-                            : () => _persistZoom(ref, zoom - 0.1),
+                            : () => _persistZoom(context, ref, zoom - 0.1),
                         icon: const Icon(Icons.zoom_out, size: 18),
                       ),
                       Material(
@@ -417,6 +438,7 @@ class _ScheduleToolbar extends ConsumerWidget {
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: () => _persistZoom(
+                            context,
                             ref,
                             AppConstants.defaultScheduleZoom,
                           ),
@@ -441,7 +463,7 @@ class _ScheduleToolbar extends ConsumerWidget {
                         visualDensity: VisualDensity.compact,
                         onPressed: zoom >= AppConstants.maxScheduleZoom
                             ? null
-                            : () => _persistZoom(ref, zoom + 0.1),
+                            : () => _persistZoom(context, ref, zoom + 0.1),
                         icon: const Icon(Icons.zoom_in, size: 18),
                       ),
                     ],
@@ -487,7 +509,11 @@ class _ScheduleToolbar extends ConsumerWidget {
     );
   }
 
-  Future<void> _persistZoom(WidgetRef ref, double nextZoom) async {
+  Future<void> _persistZoom(
+    BuildContext context,
+    WidgetRef ref,
+    double nextZoom,
+  ) async {
     final normalized = (nextZoom.clamp(
               AppConstants.minScheduleZoom,
               AppConstants.maxScheduleZoom,
@@ -498,6 +524,7 @@ class _ScheduleToolbar extends ConsumerWidget {
     ref.read(scheduleZoomOverrideProvider.notifier).setPending(normalized);
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.updateSettings(scheduleZoom: normalized);
+    if (!context.mounted) return;
     if (ref.read(scheduleZoomOverrideProvider) == normalized) {
       ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
     }
@@ -748,6 +775,9 @@ class _WeeklyTimetableGrid extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        if (constraints.maxHeight < 60) {
+          return const SizedBox.shrink();
+        }
         final minDayWidth = 115.0 * calibratedZoom;
         final availableForDays = constraints.maxWidth - timeColWidth;
         final computedDayWidth = activeDays.isEmpty

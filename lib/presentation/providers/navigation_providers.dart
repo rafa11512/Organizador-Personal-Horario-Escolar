@@ -133,6 +133,19 @@ final professorsViewModeProvider =
   _ProfessorsViewModeNotifier.new,
 );
 
+class _StorageNoticeDismissedNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void dismiss() => state = true;
+}
+
+/// Permite ocultar temporalmente el banner informativo de ruta de respaldo.
+final storageNoticeDismissedProvider =
+    NotifierProvider<_StorageNoticeDismissedNotifier, bool>(
+  _StorageNoticeDismissedNotifier.new,
+);
+
 /// Proveedor del servicio nativo de lectura/exportacion de respaldos JSON.
 final backupIoServiceProvider = Provider<BackupIoService>((ref) {
   return const BackupIoService();

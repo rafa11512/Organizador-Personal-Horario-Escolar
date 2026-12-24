@@ -58,8 +58,8 @@ class BackupActions {
 
       final repo = await ref.read(scheduleRepositoryProvider.future);
       await repo.importBackupJson(rawJson);
-      ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
       if (!context.mounted) return;
+      ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
       showSuccessNotification(context, 'Copia importada correctamente.');
     } on BackupFormatException catch (err) {
       if (!context.mounted) return;
@@ -108,8 +108,8 @@ class BackupActions {
         return;
       }
       await repo.resetToSeed(seedJson);
-      ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
       if (!context.mounted) return;
+      ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
       showSuccessNotification(context, 'Datos restablecidos al ejemplo inicial.');
     } catch (err) {
       if (!context.mounted) return;

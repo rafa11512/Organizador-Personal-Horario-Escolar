@@ -681,12 +681,11 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                             final picked = await _pickMinutes(
                               _draftSlots[i].startMinutes,
                             );
-                            if (picked != null) {
-                              setState(() {
-                                _draftSlots[i].startMinutes = picked;
-                                _slotError = null;
-                              });
-                            }
+                            if (!mounted || picked == null) return;
+                            setState(() {
+                              _draftSlots[i].startMinutes = picked;
+                              _slotError = null;
+                            });
                           },
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
@@ -702,12 +701,11 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                             final picked = await _pickMinutes(
                               _draftSlots[i].endMinutes,
                             );
-                            if (picked != null) {
-                              setState(() {
-                                _draftSlots[i].endMinutes = picked;
-                                _slotError = null;
-                              });
-                            }
+                            if (!mounted || picked == null) return;
+                            setState(() {
+                              _draftSlots[i].endMinutes = picked;
+                              _slotError = null;
+                            });
                           },
                           child: FittedBox(
                             fit: BoxFit.scaleDown,

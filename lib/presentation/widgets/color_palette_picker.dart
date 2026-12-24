@@ -23,35 +23,40 @@ class ColorPalettePicker extends StatelessWidget {
       children: kSubjectColorPalette.map((hex) {
         final isSelected = hex.toLowerCase() == normalizedSelected;
         final color = parseHexColor(hex);
-        return InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () => onSelected(hex),
-          child: Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isSelected ? palette.textMain : Colors.transparent,
-                width: 2.5,
+        return Material(
+          type: MaterialType.transparency,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => onSelected(hex),
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? palette.textMain : Colors.transparent,
+                  width: 2.5,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.45),
+                          blurRadius: 6,
+                        ),
+                      ]
+                    : null,
               ),
-              boxShadow: isSelected
-                  ? [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.45),
-                        blurRadius: 6,
-                      ),
-                    ]
+              child: isSelected
+                  ? Icon(
+                      Icons.check,
+                      size: 16,
+                      color: contrastForegroundFor(color),
+                    )
                   : null,
             ),
-            child: isSelected
-                ? Icon(
-                    Icons.check,
-                    size: 16,
-                    color: contrastForegroundFor(color),
-                  )
-                : null,
           ),
         );
       }).toList(growable: false),

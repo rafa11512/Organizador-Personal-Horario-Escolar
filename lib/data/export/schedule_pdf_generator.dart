@@ -554,106 +554,109 @@ class SchedulePdfGenerator {
           return [
             for (final subject in snapshot.subjects) ...[
               pw.Container(
-                margin: const pw.EdgeInsets.only(bottom: 12),
-                padding: const pw.EdgeInsets.all(10),
+                margin: const pw.EdgeInsets.only(bottom: 6),
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: pw.BoxDecoration(
+                  color: PdfColor.fromHex('#f8fafc'),
                   borderRadius: pw.BorderRadius.circular(6),
                   border: pw.Border.all(
                     color: PdfColor.fromHex('#cbd5e1'),
                     width: 0.8,
                   ),
                 ),
-                child: pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Row(
-                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                      children: [
-                        pw.Expanded(
-                          child: pw.Row(
-                            children: [
-                              pw.Container(
-                                width: 10,
-                                height: 10,
-                                decoration: pw.BoxDecoration(
-                                  color: _toPdfColor(subject.colorHex),
-                                  shape: pw.BoxShape.circle,
-                                ),
-                              ),
-                              pw.SizedBox(width: 6),
-                              pw.Expanded(
-                                child: pw.Text(
-                                  subject.name,
-                                  style: pw.TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: pw.FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
+                    pw.Expanded(
+                      child: pw.Row(
+                        children: [
+                          pw.Container(
+                            width: 10,
+                            height: 10,
+                            decoration: pw.BoxDecoration(
+                              color: _toPdfColor(subject.colorHex),
+                              shape: pw.BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        pw.SizedBox(width: 8),
-                        pw.Text(
-                          '${subject.code.isEmpty ? "Sin clave" : subject.code} | ${subject.credits} cred. | ${subject.hoursPerWeek} hrs/sem',
-                          style: pw.TextStyle(
-                            fontSize: 8.5,
-                            color: PdfColor.fromHex('#475569'),
+                          pw.SizedBox(width: 6),
+                          pw.Expanded(
+                            child: pw.Text(
+                              subject.name,
+                              style: pw.TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: pw.FontWeight.bold,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    pw.SizedBox(height: 6),
-                    if (subject.groups.isEmpty)
-                      pw.Text(
-                        'Sin grupos registrados.',
-                        style: pw.TextStyle(
-                          fontSize: 9,
-                          color: PdfColor.fromHex('#64748b'),
-                        ),
-                      )
-                    else
-                      pw.TableHelper.fromTextArray(
-                        headerStyle: pw.TextStyle(
-                          fontSize: 8,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                        cellStyle: const pw.TextStyle(fontSize: 8),
-                        headerDecoration: pw.BoxDecoration(
-                          color: PdfColor.fromHex('#f1f5f9'),
-                        ),
-                        headers: const [
-                          'Grupo',
-                          'Estado',
-                          'Profesor',
-                          'Calif.',
-                          'Aula',
-                          'Horario',
                         ],
-                        data: subject.groups.map((g) {
-                          final scheduleStr = g.schedule.isEmpty
-                              ? 'Sin horario'
-                              : g.schedule
-                                  .map(
-                                    (s) =>
-                                        '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
-                                  )
-                                  .join(', ');
-                          return [
-                            g.groupCode,
-                            selectedSet.contains(g.id) ? 'Activo' : 'Inactivo',
-                            g.professor.isEmpty ? '-' : g.professor,
-                            g.professorRating > 0
-                                ? g.professorRating.toStringAsFixed(1)
-                                : '-',
-                            g.classroom.isEmpty ? '-' : g.classroom,
-                            scheduleStr,
-                          ];
-                        }).toList(growable: false),
                       ),
+                    ),
+                    pw.SizedBox(width: 8),
+                    pw.Text(
+                      '${subject.code.isEmpty ? "Sin clave" : subject.code} | ${subject.credits} cred. | ${subject.hoursPerWeek} hrs/sem',
+                      style: pw.TextStyle(
+                        fontSize: 8.5,
+                        color: PdfColor.fromHex('#475569'),
+                      ),
+                    ),
                   ],
                 ),
               ),
+              if (subject.groups.isEmpty)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(left: 4, bottom: 14),
+                  child: pw.Text(
+                    'Sin grupos registrados.',
+                    style: pw.TextStyle(
+                      fontSize: 9,
+                      color: PdfColor.fromHex('#64748b'),
+                    ),
+                  ),
+                )
+              else ...[
+                pw.TableHelper.fromTextArray(
+                  headerStyle: pw.TextStyle(
+                    fontSize: 8,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                  cellStyle: const pw.TextStyle(fontSize: 8),
+                  headerDecoration: pw.BoxDecoration(
+                    color: PdfColor.fromHex('#f1f5f9'),
+                  ),
+                  headers: const [
+                    'Grupo',
+                    'Estado',
+                    'Profesor',
+                    'Calif.',
+                    'Aula',
+                    'Horario',
+                  ],
+                  data: subject.groups.map((g) {
+                    final scheduleStr = g.schedule.isEmpty
+                        ? 'Sin horario'
+                        : g.schedule
+                            .map(
+                              (s) =>
+                                  '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
+                            )
+                            .join(', ');
+                    return [
+                      g.groupCode,
+                      selectedSet.contains(g.id) ? 'Activo' : 'Inactivo',
+                      g.professor.isEmpty ? '-' : g.professor,
+                      g.professorRating > 0
+                          ? g.professorRating.toStringAsFixed(1)
+                          : '-',
+                      g.classroom.isEmpty ? '-' : g.classroom,
+                      scheduleStr,
+                    ];
+                  }).toList(growable: false),
+                ),
+                pw.SizedBox(height: 14),
+              ],
             ],
           ];
         },

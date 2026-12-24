@@ -78,7 +78,9 @@ class AppShell extends ConsumerWidget {
     final rightSidebarOpen = ref.watch(rightSidebarOpenProvider);
     final leftExpanded = ref.watch(leftSidebarExpandedProvider);
     final summaryPopoverOpen = ref.watch(summaryPopoverOpenProvider);
-    final storageNotice = ref.watch(databaseStorageNoticeProvider);
+    final storageNotice = ref.watch(storageNoticeDismissedProvider)
+        ? null
+        : ref.watch(databaseStorageNoticeProvider);
     final media = MediaQuery.of(context);
     final fontScaleFactor =
         snapshot.settings.fontSize / AppConstants.defaultFontSize;
@@ -104,7 +106,8 @@ class AppShell extends ConsumerWidget {
             context,
             ref,
             palette,
-            isCompactHeader: constraints.maxWidth < 860,
+            isCompactHeader:
+                constraints.maxWidth < (860 * fontScaleFactor.clamp(1.0, 1.5)),
           ),
           body: Column(
             children: [
@@ -120,6 +123,12 @@ class AppShell extends ConsumerWidget {
                     TextButton(
                       onPressed: () => showSettingsDialog(context),
                       child: const Text('Ver ruta'),
+                    ),
+                    TextButton(
+                      onPressed: () => ref
+                          .read(storageNoticeDismissedProvider.notifier)
+                          .dismiss(),
+                      child: const Text('Ocultar'),
                     ),
                   ],
                 ),
@@ -153,25 +162,40 @@ class AppShell extends ConsumerWidget {
                         ),
                       )
                     else if (isMediumTablet)
-                      NavigationRail(
-                        backgroundColor: palette.sidebarBg,
-                        selectedIndex: _navItems.indexWhere(
-                          (item) => item.section == currentSection,
-                        ),
-                        labelType: NavigationRailLabelType.selected,
-                        onDestinationSelected: (idx) => _handleNavSelect(
-                          context,
-                          ref,
-                          _navItems[idx].section,
-                        ),
-                        destinations: _navItems
-                            .map(
-                              (item) => NavigationRailDestination(
-                                icon: Icon(item.icon),
-                                label: Text(item.label),
+                      LayoutBuilder(
+                        builder: (railCtx, railConstraints) {
+                          final idx = _navItems.indexWhere(
+                            (item) => item.section == currentSection,
+                          );
+                          return SingleChildScrollView(
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: railConstraints.maxHeight,
                               ),
-                            )
-                            .toList(growable: false),
+                              child: IntrinsicHeight(
+                                child: NavigationRail(
+                                  backgroundColor: palette.sidebarBg,
+                                  selectedIndex: idx < 0 ? 0 : idx,
+                                  labelType: NavigationRailLabelType.selected,
+                                  onDestinationSelected: (selectedIdx) =>
+                                      _handleNavSelect(
+                                    context,
+                                    ref,
+                                    _navItems[selectedIdx].section,
+                                  ),
+                                  destinations: _navItems
+                                      .map(
+                                        (item) => NavigationRailDestination(
+                                          icon: Icon(item.icon),
+                                          label: Text(item.label),
+                                        ),
+                                      )
+                                      .toList(growable: false),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     Expanded(
                       child: Stack(
@@ -221,8 +245,17 @@ class AppShell extends ConsumerWidget {
                                       borderRadius: BorderRadius.circular(14),
                                       child: SizedBox(
                                         width: 260,
-                                        child: ResumenCargaCard(
-                                          metrics: metrics,
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            maxHeight:
+                                                (constraints.maxHeight - 88)
+                                                    .clamp(120.0, 420.0),
+                                          ),
+                                          child: SingleChildScrollView(
+                                            child: ResumenCargaCard(
+                                              metrics: metrics,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     )
@@ -327,24 +360,26 @@ class AppShell extends ConsumerWidget {
         preferredSize: const Size.fromHeight(1),
         child: Container(height: 1, color: palette.sidebarBorder),
       ),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: palette.accentPrimary,
-              borderRadius: BorderRadius.circular(8),
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: palette.accentPrimary,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(
+                Icons.calendar_today_rounded,
+                size: 18,
+                color: contrastForegroundFor(palette.accentPrimary),
+              ),
             ),
-            child: Icon(
-              Icons.calendar_today_rounded,
-              size: 18,
-              color: contrastForegroundFor(palette.accentPrimary),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text.rich(
-              overflow: TextOverflow.ellipsis,
+            const SizedBox(width: 10),
+            Text.rich(
               TextSpan(
                 style: TextStyle(
                   fontSize: 17,
@@ -360,8 +395,8 @@ class AppShell extends ConsumerWidget {
                 ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         // El boton rapido alterna unicamente entre Oscuro y Claro
@@ -597,9 +632,18 @@ class _DesktopLeftSidebar extends StatelessWidget {
                             clipBehavior: Clip.hardEdge,
                             child: SizedBox(
                               width: 275,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: ResumenCargaCard(metrics: metrics),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight:
+                                      (constraints.maxHeight * 0.48).clamp(
+                                    110.0,
+                                    360.0,
+                                  ),
+                                ),
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.all(12),
+                                  child: ResumenCargaCard(metrics: metrics),
+                                ),
                               ),
                             ),
                           )

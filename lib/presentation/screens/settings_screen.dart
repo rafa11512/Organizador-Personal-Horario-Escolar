@@ -25,6 +25,11 @@ class SettingsDialog extends ConsumerWidget {
     final palette = AppPalette.of(context);
     final snapshotAsync = ref.watch(scheduleSnapshotProvider);
     final screenSize = MediaQuery.sizeOf(context);
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final usableHeight = (screenSize.height - viewInsetsBottom).clamp(
+      220.0,
+      screenSize.height,
+    );
     final isCompact = screenSize.width < 640;
 
     return AlertDialog(
@@ -59,7 +64,7 @@ class SettingsDialog extends ConsumerWidget {
       content: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 640,
-          maxHeight: (screenSize.height * 0.68).clamp(240.0, 620.0),
+          maxHeight: (usableHeight - 196).clamp(140.0, 620.0),
         ),
         child: SizedBox(
           width: 640,

@@ -599,6 +599,34 @@ void main() {
       );
       expect(find.byType(NavigationRail), findsOneWidget);
       await disposeTestApp(tester, tabletEnv.db);
+
+      // 3. Prueba en Android horizontal (800x360) con NavigationRail desplazable y banner ocultable
+      final landscapeEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(800, 360),
+        locationInfo: const DatabaseLocationInfo(
+          filePath: r'C:\Users\Test\AppData\Roaming\HorarioEscolar\horario.db',
+          mode: DatabaseStorageMode.appSupportFallback,
+          usedFallback: true,
+          noticeMessage: 'Aviso de respaldo temporal.',
+        ),
+      );
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.text('Aviso de respaldo temporal.'), findsOneWidget);
+      await tester.tap(find.text('Ocultar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Aviso de respaldo temporal.'), findsNothing);
+      await disposeTestApp(tester, landscapeEnv.db);
+
+      // 4. Ventana Windows compacta (1000x480) con fuente en 18 sin desbordamiento en barra lateral
+      final shortDesktopEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(1000, 480),
+      );
+      await shortDesktopEnv.repo.updateSettings(fontSize: 18);
+      await settleAsync(tester);
+      expect(find.text('Resumen de Carga'), findsOneWidget);
+      await disposeTestApp(tester, shortDesktopEnv.db);
     },
   );
 }
