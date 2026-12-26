@@ -258,5 +258,21 @@ void main() {
       expect(snap.settings.scheduleZoom, 0.8);
       expect(snap.settings.fontSize, 16);
     });
+
+    test('setSelectedGroupsForDraft ignora IDs inexistentes sin error de FK', () async {
+      await repo.ensureInitialized(seedJson: seedJson);
+
+      await repo.setSelectedGroupsForDraft(
+        draftId: 'draft-1',
+        groupIds: const ['grp-calc-a', 'grp-no-existe', 'grp-calc-a'],
+      );
+      await repo.setSelectedGroupsForDraft(
+        draftId: 'draft-inexistente',
+        groupIds: const ['grp-calc-a'],
+      );
+
+      final snap = await repo.loadSnapshot();
+      expect(snap.selectedGroupIds, ['grp-calc-a']);
+    });
   });
 }

@@ -605,11 +605,25 @@ class ScheduleRepository {
     required List<String> groupIds,
   }) {
     return _db.transaction(() async {
+      final draft = await (_db.select(_db.drafts)
+            ..where((t) => t.id.equals(draftId)))
+          .getSingleOrNull();
+      if (draft == null) return;
+
       await (_db.delete(_db.draftSelections)
             ..where((t) => t.draftId.equals(draftId)))
           .go();
 
-      for (final groupId in groupIds.toSet()) {
+      final uniqueIds = groupIds.toSet();
+      if (uniqueIds.isEmpty) return;
+
+      final existingGroups = await (_db.select(_db.subjectGroups)
+            ..where((t) => t.id.isIn(uniqueIds.toList(growable: false))))
+          .get();
+      final validGroupIds = existingGroups.map((g) => g.id).toSet();
+
+      for (final groupId in uniqueIds) {
+        if (!validGroupIds.contains(groupId)) continue;
         await _db.into(_db.draftSelections).insert(
               DraftSelectionsCompanion.insert(
                 draftId: draftId,

@@ -82,8 +82,11 @@ class AppShell extends ConsumerWidget {
         ? null
         : ref.watch(databaseStorageNoticeProvider);
     final media = MediaQuery.of(context);
+    final osTextScale = (media.textScaler.scale(14.0) / 14.0).clamp(0.8, 1.5);
     final fontScaleFactor =
         snapshot.settings.fontSize / AppConstants.defaultFontSize;
+    final combinedScaleFactor =
+        (osTextScale * fontScaleFactor).clamp(0.75, 1.85);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -99,7 +102,7 @@ class AppShell extends ConsumerWidget {
 
         return MediaQuery(
           data: media.copyWith(
-            textScaler: TextScaler.linear(fontScaleFactor),
+            textScaler: TextScaler.linear(combinedScaleFactor),
           ),
           child: Scaffold(
           appBar: _buildAppBar(
@@ -107,7 +110,7 @@ class AppShell extends ConsumerWidget {
             ref,
             palette,
             isCompactHeader:
-                constraints.maxWidth < (860 * fontScaleFactor.clamp(1.0, 1.5)),
+                constraints.maxWidth < (860 * combinedScaleFactor.clamp(1.0, 1.5)),
           ),
           body: Column(
             children: [

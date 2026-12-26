@@ -378,6 +378,7 @@ class ScheduleExportActions {
   }) async {
     final palette = AppPalette.of(context);
     final theme = Theme.of(context);
+    final media = MediaQuery.of(context);
     final overlay = Overlay.of(context);
     final boundaryKey = GlobalKey();
 
@@ -386,14 +387,17 @@ class ScheduleExportActions {
         left: -20000,
         top: 0,
         child: IgnorePointer(
-          child: Theme(
-            data: theme,
-            child: RepaintBoundary(
-              key: boundaryKey,
-              child: ScheduleExportCanvas(
-                snapshot: snapshot,
-                metrics: metrics,
-                palette: palette,
+          child: MediaQuery(
+            data: media.copyWith(textScaler: const TextScaler.linear(1.0)),
+            child: Theme(
+              data: theme,
+              child: RepaintBoundary(
+                key: boundaryKey,
+                child: ScheduleExportCanvas(
+                  snapshot: snapshot,
+                  metrics: metrics,
+                  palette: palette,
+                ),
               ),
             ),
           ),

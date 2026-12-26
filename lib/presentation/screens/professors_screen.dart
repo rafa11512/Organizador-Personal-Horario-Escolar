@@ -201,7 +201,7 @@ class _ProfessorsScreenState extends ConsumerState<ProfessorsScreen> {
       context: context,
       builder: (_) => _ProfessorEvaluationDialog(group: group),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
 
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.updateGroupEvaluation(
@@ -252,7 +252,9 @@ class _ProfessorEvaluationDialogState
     super.initState();
     _rating = widget.group.professorRating;
     final rawDiff = widget.group.professorDifficulty;
-    _difficulty = _difficulties.contains(rawDiff) ? rawDiff : 'Media';
+    _difficulty = _difficulties.contains(rawDiff)
+        ? rawDiff
+        : (rawDiff.isEmpty ? 'Sin definir' : 'Media');
     _tagsController = TextEditingController(
       text: widget.group.tags.join(', '),
     );

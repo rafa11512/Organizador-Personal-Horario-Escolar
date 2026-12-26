@@ -162,7 +162,7 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
       context: context,
       builder: (_) => _SubjectFormDialog(existing: existing),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
 
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.upsertSubject(
@@ -195,7 +195,7 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.deleteSubject(subject.id);
   }
@@ -208,7 +208,7 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
       context: context,
       builder: (_) => _GroupFormDialog(existing: existing),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
 
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.upsertGroup(
@@ -248,7 +248,7 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.deleteGroup(group.id);
   }
@@ -459,7 +459,9 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
     _tagsCtrl = TextEditingController(text: existing?.tags.join(', ') ?? '');
     _rating = existing?.professorRating ?? 0.0;
     final rawDiff = existing?.professorDifficulty ?? '';
-    _difficulty = _difficulties.contains(rawDiff) ? rawDiff : 'Media';
+    _difficulty = _difficulties.contains(rawDiff)
+        ? rawDiff
+        : (existing != null && rawDiff.isEmpty ? 'Sin definir' : 'Media');
     _draftSlots = existing != null && existing.schedule.isNotEmpty
         ? existing.schedule
             .map(

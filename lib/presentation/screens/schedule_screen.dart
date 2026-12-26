@@ -247,8 +247,9 @@ class ScheduleScreen extends ConsumerWidget {
         actions: [
           TextButton.icon(
             onPressed: () async {
+              final repoFuture = ref.read(scheduleRepositoryProvider.future);
               Navigator.of(dialogCtx).pop();
-              final repo = await ref.read(scheduleRepositoryProvider.future);
+              final repo = await repoFuture;
               await repo.toggleGroupInActiveDraft(placed.group.id);
             },
             icon: const Icon(Icons.visibility_off_outlined, size: 18),
@@ -535,7 +536,7 @@ class _ScheduleToolbar extends ConsumerWidget {
       context: context,
       builder: (_) => const _CreateDraftDialog(),
     );
-    if (result == null || result.name.isEmpty) return;
+    if (result == null || result.name.isEmpty || !context.mounted) return;
 
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.createDraft(
@@ -553,7 +554,7 @@ class _ScheduleToolbar extends ConsumerWidget {
       context: context,
       builder: (_) => _RenameDraftDialog(initialName: draft.name),
     );
-    if (newName == null || newName.isEmpty) return;
+    if (newName == null || newName.isEmpty || !context.mounted) return;
 
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.renameDraft(draftId: draft.id, newName: newName);
@@ -581,7 +582,7 @@ class _ScheduleToolbar extends ConsumerWidget {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !context.mounted) return;
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.deleteDraft(draft.id);
   }
@@ -888,14 +889,22 @@ class _WeeklyTimetableGrid extends StatelessWidget {
                                     SizedBox(
                                       width: timeColWidth,
                                       child: Padding(
-                                        padding: const EdgeInsets.only(top: 6),
-                                        child: Text(
-                                          '${(startHour + h).toString().padLeft(2, '0')}:00',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: palette.textMuted,
+                                        padding: const EdgeInsets.only(
+                                          top: 6,
+                                          left: 2,
+                                          right: 2,
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            '${(startHour + h).toString().padLeft(2, '0')}:00',
+                                            maxLines: 1,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: palette.textMuted,
+                                            ),
                                           ),
                                         ),
                                       ),

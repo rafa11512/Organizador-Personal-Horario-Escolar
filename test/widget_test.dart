@@ -583,6 +583,32 @@ void main() {
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
 
+      // Verifica que dificultad vacia ('Sin definir') no se sobreescribe a 'Media'
+      final sortedGroups = (await mobileEnv.repo.loadSnapshot())
+          .subjects
+          .expand((s) => s.groups)
+          .toList()
+        ..sort((a, b) => b.professorRating.compareTo(a.professorRating));
+      final topGroupId = sortedGroups.first.id;
+      await mobileEnv.repo.updateGroupEvaluation(
+        groupId: topGroupId,
+        rating: 5.0,
+        difficulty: '',
+        tags: const [],
+        review: '',
+      );
+      await settleAsync(tester);
+      await tester.tap(find.text('Calificar / Editar').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Sin definir'), findsOneWidget);
+      await tester.tap(find.text('Guardar evaluacion'));
+      await settleAsync(tester);
+      final afterEval = (await mobileEnv.repo.loadSnapshot())
+          .subjects
+          .expand((s) => s.groups)
+          .firstWhere((g) => g.id == topGroupId);
+      expect(afterEval.professorDifficulty, '');
+
       await tester.tap(find.text('Ajustes'));
       await settleAsync(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
