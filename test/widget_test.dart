@@ -586,6 +586,16 @@ void main() {
       );
       expect(marChip.selected, isTrue);
 
+      // Tocar rapido dos chips seguidos (Jue -> Mie) valida cancelacion limpia de animacion
+      await tester.tap(find.text('Jue'));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(find.text('Mie'));
+      await tester.pumpAndSettle();
+      final mieChip = tester.widget<ChoiceChip>(
+        find.ancestor(of: find.text('Mie'), matching: find.byType(ChoiceChip)),
+      );
+      expect(mieChip.selected, isTrue);
+
       // Abrir hoja inferior de Grupos, validar barra en vivo y activar Grupo B
       await tester.tap(find.text('Grupos'));
       await tester.pumpAndSettle();

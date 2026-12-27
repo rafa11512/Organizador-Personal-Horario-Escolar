@@ -78,7 +78,16 @@ class _HorarioEscolarAppState extends ConsumerState<HorarioEscolarApp> {
       home: Stack(
         fit: StackFit.expand,
         children: [
-          mainContent,
+          ExcludeFocus(
+            excluding: _showIntro,
+            child: ExcludeSemantics(
+              excluding: _showIntro,
+              child: AbsorbPointer(
+                absorbing: _showIntro,
+                child: mainContent,
+              ),
+            ),
+          ),
           if (_showIntro)
             Positioned.fill(
               child: StartupIntroOverlay(onFinished: _dismissIntro),

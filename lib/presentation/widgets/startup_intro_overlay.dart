@@ -226,49 +226,58 @@ class _StartupIntroOverlayState extends State<StartupIntroOverlay>
                           fit: StackFit.expand,
                           children: [
                             Center(
-                              child: Transform.scale(
-                                scale: heroScale,
-                                child: SizedBox(
-                                  width: math.max(boardWidth, maxW * 0.88),
-                                  height: math.max(
-                                    boardHeight + 120,
-                                    logoSize + 140,
-                                  ),
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      // Fase 1 y transicion de Fase 2: tablero L-V + bloques
-                                      if (convergeT < 1.0)
-                                        Center(
-                                          child: _buildScheduleStage(
-                                            palette: palette,
-                                            boardWidth: boardWidth,
-                                            boardHeight: boardHeight,
-                                            logoSize: logoSize,
-                                            t: t,
-                                            convergeT: convergeT,
-                                            boardOpacity: boardOpacity,
-                                          ),
-                                        ),
-                                      // Fase 2 a 4: logo calendario azul centrado + texto debajo
-                                      if (logoAppearT > 0.0)
-                                        _buildBrandReveal(
-                                          palette: palette,
-                                          isCompact: isCompact,
-                                          logoSize: logoSize,
-                                          containerHeight: math.max(
-                                            boardHeight + 120,
-                                            logoSize + 140,
-                                          ),
-                                          logoAppearT: logoAppearT,
-                                          textT: textT,
-                                        ),
-                                    ],
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: maxW * 0.94,
+                                  maxHeight: maxH * (maxH < 320 ? 0.94 : 0.84),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Transform.scale(
+                                    scale: heroScale,
+                                    child: SizedBox(
+                                      width: math.max(boardWidth, maxW * 0.88),
+                                      height: math.max(
+                                        boardHeight + 120,
+                                        logoSize + 140,
+                                      ),
+                                      child: Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          // Fase 1 y transicion de Fase 2: tablero L-V + bloques
+                                          if (convergeT < 1.0)
+                                            Center(
+                                              child: _buildScheduleStage(
+                                                palette: palette,
+                                                boardWidth: boardWidth,
+                                                boardHeight: boardHeight,
+                                                logoSize: logoSize,
+                                                t: t,
+                                                convergeT: convergeT,
+                                                boardOpacity: boardOpacity,
+                                              ),
+                                            ),
+                                          // Fase 2 a 4: logo calendario azul centrado + texto debajo
+                                          if (logoAppearT > 0.0)
+                                            _buildBrandReveal(
+                                              palette: palette,
+                                              isCompact: isCompact,
+                                              logoSize: logoSize,
+                                              containerHeight: math.max(
+                                                boardHeight + 120,
+                                                logoSize + 140,
+                                              ),
+                                              logoAppearT: logoAppearT,
+                                              textT: textT,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                            if (skipHintOpacity > 0.02)
+                            if (maxH >= 320 && skipHintOpacity > 0.02)
                               Positioned(
                                 left: 16,
                                 right: 16,

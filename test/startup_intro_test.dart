@@ -184,6 +184,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(overlayFinder, findsNothing);
       await disposeApp(tester, landscapeEnv.db);
+
+      // 4. Pantalla dividida muy corta (320x240) sin desbordamiento en ninguna fase
+      final splitEnv = await bootApp(
+        tester,
+        surfaceSize: const Size(320, 240),
+        initialTheme: 'pastel',
+      );
+      expect(overlayFinder, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.pumpAndSettle();
+      expect(overlayFinder, findsNothing);
+      await disposeApp(tester, splitEnv.db);
     },
   );
 

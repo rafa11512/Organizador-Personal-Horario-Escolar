@@ -914,6 +914,7 @@ class _MobileDayPager extends StatefulWidget {
 class _MobileDayPagerState extends State<_MobileDayPager> {
   late PageController _pageController;
   bool _programmaticScroll = false;
+  int _animationToken = 0;
 
   int _indexForDay(String day) {
     final idx = widget.activeDays.indexOf(day);
@@ -931,22 +932,31 @@ class _MobileDayPagerState extends State<_MobileDayPager> {
   @override
   void didUpdateWidget(covariant _MobileDayPager oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.activeDays.isEmpty) return;
+    if (widget.activeDays.isEmpty || !_pageController.hasClients) return;
+
     final targetIdx = _indexForDay(widget.selectedDay);
-    if (_pageController.hasClients) {
-      final currentPage = _pageController.page?.round();
-      if (currentPage != targetIdx) {
-        _programmaticScroll = true;
-        _pageController
-            .animateToPage(
-              targetIdx,
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-            )
-            .whenComplete(() {
-          if (mounted) _programmaticScroll = false;
-        });
-      }
+    if (oldWidget.activeDays.length != widget.activeDays.length) {
+      _animationToken++;
+      _programmaticScroll = false;
+      _pageController.jumpToPage(targetIdx);
+      return;
+    }
+
+    final currentPage = _pageController.page?.round();
+    if (currentPage != targetIdx) {
+      final token = ++_animationToken;
+      _programmaticScroll = true;
+      _pageController
+          .animateToPage(
+            targetIdx,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+        if (mounted && token == _animationToken) {
+          _programmaticScroll = false;
+        }
+      });
     }
   }
 
