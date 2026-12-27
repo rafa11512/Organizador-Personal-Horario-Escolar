@@ -562,7 +562,7 @@ class _ScheduleToolbar extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
                     color: palette.bgCard,
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: palette.borderColor),
                   ),
                   child: Row(

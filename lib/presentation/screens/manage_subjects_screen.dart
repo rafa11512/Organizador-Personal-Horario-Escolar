@@ -28,12 +28,14 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
     final selectedSet = widget.snapshot.selectedGroupIds.toSet();
     final q = _query.trim().toLowerCase();
 
-    final filteredSubjects = widget.snapshot.subjects.where((s) {
-      if (q.isEmpty) return true;
-      return s.name.toLowerCase().contains(q) ||
-          s.code.toLowerCase().contains(q) ||
-          s.groups.any((g) => g.professor.toLowerCase().contains(q));
-    }).toList(growable: false);
+    final filteredSubjects = widget.snapshot.subjects
+        .where((s) {
+          if (q.isEmpty) return true;
+          return s.name.toLowerCase().contains(q) ||
+              s.code.toLowerCase().contains(q) ||
+              s.groups.any((g) => g.professor.toLowerCase().contains(q));
+        })
+        .toList(growable: false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -42,9 +44,7 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           decoration: BoxDecoration(
             color: palette.bgPrimary,
-            border: Border(
-              bottom: BorderSide(color: palette.borderColor),
-            ),
+            border: Border(bottom: BorderSide(color: palette.borderColor)),
           ),
           child: Wrap(
             spacing: 12,
@@ -88,10 +88,10 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
                   OutlinedButton.icon(
                     onPressed: () =>
                         ScheduleExportActions.exportCatalogReportPdf(
-                      context,
-                      ref,
-                      snapshot: widget.snapshot,
-                    ),
+                          context,
+                          ref,
+                          snapshot: widget.snapshot,
+                        ),
                     icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
                     label: const Text('Reporte PDF'),
                   ),
@@ -464,15 +464,15 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
         : (existing != null && rawDiff.isEmpty ? 'Sin definir' : 'Media');
     _draftSlots = existing != null && existing.schedule.isNotEmpty
         ? existing.schedule
-            .map(
-              (s) => _EditableSlot(
-                id: s.id,
-                day: s.day,
-                startMinutes: s.startMinutes,
-                endMinutes: s.endMinutes,
-              ),
-            )
-            .toList()
+              .map(
+                (s) => _EditableSlot(
+                  id: s.id,
+                  day: s.day,
+                  startMinutes: s.startMinutes,
+                  endMinutes: s.endMinutes,
+                ),
+              )
+              .toList()
         : <_EditableSlot>[
             _EditableSlot(
               id: '',
@@ -497,10 +497,7 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
       hour: (currentMinutes ~/ 60).clamp(0, 23),
       minute: currentMinutes % 60,
     );
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: initial,
-    );
+    final picked = await showTimePicker(context: context, initialTime: initial);
     if (picked == null) return null;
     return picked.hour * 60 + picked.minute;
   }
@@ -607,8 +604,7 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                     for (var s = 1; s <= 5; s++)
                       IconButton(
                         visualDensity: VisualDensity.compact,
-                        onPressed: () =>
-                            setState(() => _rating = s.toDouble()),
+                        onPressed: () => setState(() => _rating = s.toDouble()),
                         icon: Icon(
                           _rating >= s
                               ? Icons.star_rounded
@@ -668,7 +664,10 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                               .map(
                                 (d) => DropdownMenuItem(
                                   value: d,
-                                  child: Text(d, overflow: TextOverflow.ellipsis),
+                                  child: Text(
+                                    d,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               )
                               .toList(growable: false),
@@ -756,8 +755,9 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                                   children: [
                                     Expanded(child: startBtn),
                                     const Padding(
-                                      padding:
-                                          EdgeInsets.symmetric(horizontal: 6),
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                      ),
                                       child: Text('-'),
                                     ),
                                     Expanded(child: endBtn),
@@ -839,8 +839,9 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                 classroom: _classroomCtrl.text.trim(),
                 professor: _professorCtrl.text.trim(),
                 professorRating: _rating,
-                professorDifficulty:
-                    _difficulty == 'Sin definir' ? '' : _difficulty,
+                professorDifficulty: _difficulty == 'Sin definir'
+                    ? ''
+                    : _difficulty,
                 tags: tags,
                 schedule: slots,
               ),
@@ -893,175 +894,196 @@ class _SubjectManagerCard extends StatelessWidget {
     final palette = AppPalette.of(context);
     final subjectColor = parseHexColor(subject.colorHex);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: palette.subjectCardBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.subjectCardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Stack(
         children: [
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: subjectColor,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          subject.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: palette.textMain,
-                          ),
-                        ),
-                        Text(
-                          '${subject.code.isEmpty ? "Sin clave" : subject.code} | '
-                          '${subject.credits} creditos | ${subject.hoursPerWeek} hrs/sem',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: palette.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 6,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: onAddGroup,
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Grupo'),
-                  ),
-                  IconButton(
-                    tooltip: 'Editar materia',
-                    onPressed: onEditSubject,
-                    icon: const Icon(Icons.edit_outlined, size: 19),
-                  ),
-                  IconButton(
-                    tooltip: 'Eliminar materia',
-                    onPressed: onDeleteSubject,
-                    icon: Icon(
-                      Icons.delete_outline,
-                      size: 19,
-                      color: palette.danger,
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          Positioned(
+            key: ValueKey('subject_color_bar_${subject.id}'),
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 24,
+            child: ColoredBox(color: subjectColor),
           ),
-          if (subject.groups.isEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Sin grupos registrados aun.',
-              style: TextStyle(fontSize: 12.5, color: palette.textDim),
-            ),
-          ] else ...[
-            const SizedBox(height: 10),
-            Divider(height: 1, color: palette.subjectCardBorder),
-            const SizedBox(height: 10),
-            for (final group in subject.groups)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: palette.bgCard,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: palette.borderColor),
-                ),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Grupo ${group.groupCode}'
-                          '${group.professor.isNotEmpty ? " - ${group.professor}" : ""}'
-                          '${group.classroom.isNotEmpty ? " (${group.classroom})" : ""}',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: palette.textMain,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          group.schedule.isEmpty
-                              ? 'Sin horario asignado'
-                              : group.schedule
-                                  .map(
-                                    (s) =>
-                                        '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
-                                  )
-                                  .join('  |  '),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: palette.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Switch(
-                          value: selectedGroupIds.contains(group.id),
-                          activeThumbColor: subjectColor,
-                          onChanged: (_) => onToggleGroup(group),
-                        ),
-                        IconButton(
-                          tooltip: 'Editar grupo',
-                          onPressed: () => onEditGroup(group),
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                        ),
-                        IconButton(
-                          tooltip: 'Eliminar grupo',
-                          onPressed: () => onDeleteGroup(group),
-                          icon: Icon(
-                            Icons.delete_outline,
-                            size: 18,
-                            color: palette.danger,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+          Padding(
+            padding: const EdgeInsets.only(left: 5),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: palette.subjectCardBg,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: palette.subjectCardBorder),
               ),
-          ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 14,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: subjectColor,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  subject.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.textMain,
+                                  ),
+                                ),
+                                Text(
+                                  '${subject.code.isEmpty ? "Sin clave" : subject.code} | '
+                                  '${subject.credits} creditos | ${subject.hoursPerWeek} hrs/sem',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: onAddGroup,
+                            icon: const Icon(Icons.add, size: 16),
+                            label: const Text('Grupo'),
+                          ),
+                          IconButton(
+                            tooltip: 'Editar materia',
+                            onPressed: onEditSubject,
+                            icon: const Icon(Icons.edit_outlined, size: 19),
+                          ),
+                          IconButton(
+                            tooltip: 'Eliminar materia',
+                            onPressed: onDeleteSubject,
+                            icon: Icon(
+                              Icons.delete_outline,
+                              size: 19,
+                              color: palette.danger,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  if (subject.groups.isEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Sin grupos registrados aun.',
+                      style: TextStyle(fontSize: 12.5, color: palette.textDim),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: palette.subjectCardBorder),
+                    const SizedBox(height: 10),
+                    for (final group in subject.groups)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.bgCard,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: palette.borderColor),
+                        ),
+                        child: Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Grupo ${group.groupCode}'
+                                  '${group.professor.isNotEmpty ? " - ${group.professor}" : ""}'
+                                  '${group.classroom.isNotEmpty ? " (${group.classroom})" : ""}',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.textMain,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  group.schedule.isEmpty
+                                      ? 'Sin horario asignado'
+                                      : group.schedule
+                                            .map(
+                                              (s) =>
+                                                  '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
+                                            )
+                                            .join('  |  '),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Switch(
+                                  value: selectedGroupIds.contains(group.id),
+                                  activeThumbColor: subjectColor,
+                                  onChanged: (_) => onToggleGroup(group),
+                                ),
+                                IconButton(
+                                  tooltip: 'Editar grupo',
+                                  onPressed: () => onEditGroup(group),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 18,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Eliminar grupo',
+                                  onPressed: () => onDeleteGroup(group),
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    size: 18,
+                                    color: palette.danger,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );

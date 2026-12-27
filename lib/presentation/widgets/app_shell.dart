@@ -478,11 +478,9 @@ class AppShell extends ConsumerWidget {
               height: 36,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: palette.accentLight,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: palette.accentPrimary.withValues(alpha: 0.45),
-                ),
+                color: palette.bgCard,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: palette.borderColor),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -498,14 +496,14 @@ class AppShell extends ConsumerWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: palette.accentPrimary,
+                      color: palette.textMain,
                     ),
                   ),
                   const SizedBox(width: 4),
                   Icon(
                     Icons.keyboard_arrow_down_rounded,
                     size: 18,
-                    color: palette.accentPrimary,
+                    color: palette.textMuted,
                   ),
                 ],
               ),
@@ -770,20 +768,18 @@ class _SidebarIconBoxButton extends StatelessWidget {
     final palette = AppPalette.of(context);
 
     return Material(
-      color: selected ? palette.accentLight : Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
+      color: selected ? palette.bgHover : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Container(
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             border: selected
-                ? Border.all(
-                    color: palette.accentPrimary.withValues(alpha: 0.45),
-                  )
+                ? Border.all(color: palette.borderLight)
                 : null,
           ),
           alignment: Alignment.center,
@@ -881,15 +877,25 @@ class _SidebarNavButton extends StatelessWidget {
     final palette = AppPalette.of(context);
 
     return Material(
-      color: selected ? palette.accentLight : Colors.transparent,
-      borderRadius: BorderRadius.circular(10),
+      color: selected ? palette.bgHover : Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 3,
+                height: selected ? 18 : 0,
+                margin: EdgeInsets.only(right: selected ? 8 : 0),
+                decoration: BoxDecoration(
+                  color: palette.accentPrimary,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
               Icon(
                 icon,
                 size: 20,
@@ -902,8 +908,7 @@ class _SidebarNavButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color:
-                        selected ? palette.accentPrimary : palette.sidebarText,
+                    color: selected ? palette.textMain : palette.sidebarText,
                   ),
                 ),
               ),

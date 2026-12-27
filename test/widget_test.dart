@@ -345,6 +345,12 @@ void main() {
       await settleAsync(tester);
       expect(find.text('Nueva Materia'), findsOneWidget);
       expect(find.text('Reporte PDF'), findsOneWidget);
+      final calcBar = find.byKey(const ValueKey('subject_color_bar_sub-calc'));
+      expect(calcBar, findsOneWidget);
+      final calcColorBox = tester.widget<ColoredBox>(
+        find.descendant(of: calcBar, matching: find.byType(ColoredBox)),
+      );
+      expect(calcColorBox.color, const Color(0xFF2F6FA8));
 
       await tester.tap(find.text('Nueva Materia'));
       await tester.pumpAndSettle();
