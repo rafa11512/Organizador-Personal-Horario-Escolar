@@ -161,6 +161,18 @@ class ScheduleSlotBlockCard extends StatelessWidget {
     final innerContent = Stack(
       fit: StackFit.passthrough,
       children: [
+        if (hasCollision)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: _CollisionStripePainter(
+                  stripeColor: isDots
+                      ? palette.danger.withValues(alpha: 0.14)
+                      : Colors.white.withValues(alpha: 0.16),
+                ),
+              ),
+            ),
+          ),
         if (isDefault)
           Positioned(
             top: 0,
@@ -232,10 +244,28 @@ class ScheduleSlotBlockCard extends StatelessWidget {
                         ),
                       ),
                       if (hasCollision)
-                        Icon(
-                          Icons.warning_amber_rounded,
-                          size: 13,
-                          color: isDots ? palette.danger : textColor,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4.5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDots
+                                ? palette.danger.withValues(alpha: 0.16)
+                                : Colors.black.withValues(alpha: 0.28),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: isDots
+                                  ? palette.danger.withValues(alpha: 0.55)
+                                  : Colors.white.withValues(alpha: 0.45),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.warning_amber_rounded,
+                            size: 12,
+                            color: isDots ? palette.danger : Colors.white,
+                          ),
                         ),
                     ],
                   ),
@@ -247,6 +277,7 @@ class ScheduleSlotBlockCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 10.5,
                         color: secondaryTextColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   if (visibleHeight >= 52 && classroom.isNotEmpty)
@@ -326,5 +357,34 @@ class DotGridPainter extends CustomPainter {
     return oldDelegate.dotColor != dotColor ||
         oldDelegate.spacing != spacing ||
         oldDelegate.dotRadius != dotRadius;
+  }
+}
+
+class _CollisionStripePainter extends CustomPainter {
+  const _CollisionStripePainter({required this.stripeColor});
+
+  final Color stripeColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = stripeColor
+      ..strokeWidth = 2.0
+      ..style = PaintingStyle.stroke;
+
+    const spacing = 10.0;
+    final total = size.width + size.height;
+    for (var offset = -size.height; offset < total; offset += spacing) {
+      canvas.drawLine(
+        Offset(offset, 0),
+        Offset(offset + size.height, size.height),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CollisionStripePainter oldDelegate) {
+    return oldDelegate.stripeColor != stripeColor;
   }
 }

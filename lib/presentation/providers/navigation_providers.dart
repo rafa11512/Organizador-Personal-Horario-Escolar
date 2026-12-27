@@ -146,6 +146,19 @@ final storageNoticeDismissedProvider =
   _StorageNoticeDismissedNotifier.new,
 );
 
+class _HighlightGapHoursNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setHighlighted(bool value) => state = value;
+}
+
+/// Activa o desactiva el resaltado de huecos libres (horas muertas) en el horario.
+final highlightGapHoursProvider =
+    NotifierProvider<_HighlightGapHoursNotifier, bool>(
+  _HighlightGapHoursNotifier.new,
+);
+
 /// Proveedor del servicio nativo de lectura/exportacion de respaldos JSON.
 final backupIoServiceProvider = Provider<BackupIoService>((ref) {
   return const BackupIoService();

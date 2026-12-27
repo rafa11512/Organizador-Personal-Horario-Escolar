@@ -48,7 +48,7 @@
       "id": "sub-calc",
       "code": "MAT-204",
       "name": "Calculo Vectorial",
-      "color": "#0ea5e9",
+      "color": "#2F6FA8",
       "credits": 5,
       "hoursPerWeek": 5,
       "groups": [
@@ -88,7 +88,7 @@
       "id": "sub-ed",
       "code": "ISC-301",
       "name": "Estructuras de Datos",
-      "color": "#8b5cf6",
+      "color": "#585B9E",
       "credits": 5,
       "hoursPerWeek": 5,
       "groups": [
@@ -127,7 +127,7 @@
       "id": "sub-bd",
       "code": "ISC-305",
       "name": "Bases de Datos",
-      "color": "#10b981",
+      "color": "#3E8E63",
       "credits": 5,
       "hoursPerWeek": 4,
       "groups": [
@@ -165,7 +165,7 @@
       "id": "sub-fis",
       "code": "FIS-202",
       "name": "Fisica Electromagnetica",
-      "color": "#f59e0b",
+      "color": "#D4882A",
       "credits": 4,
       "hoursPerWeek": 4,
       "groups": [
@@ -203,7 +203,7 @@
       "id": "sub-red",
       "code": "ISC-310",
       "name": "Redes de Computadoras",
-      "color": "#ef4444",
+      "color": "#C94A4A",
       "credits": 4,
       "hoursPerWeek": 4,
       "groups": [
@@ -241,7 +241,7 @@
       "id": "sub-ing",
       "code": "IDM-401",
       "name": "Ingles Tecnico IV",
-      "color": "#ec4899",
+      "color": "#94558D",
       "credits": 3,
       "hoursPerWeek": 3,
       "groups": [

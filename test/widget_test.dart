@@ -186,9 +186,44 @@ void main() {
       expect(find.text('Resumen de Carga'), findsOneWidget);
       expect(find.text('Materias y Grupos'), findsWidgets);
       expect(find.text('Calculo Vectorial'), findsWidgets);
-      expect(find.text('PNG'), findsOneWidget);
-      expect(find.text('PDF'), findsOneWidget);
+      expect(find.text('Exportar'), findsOneWidget);
+      expect(find.text('Respaldo'), findsOneWidget);
       expect(find.text('100%'), findsOneWidget);
+
+      // Verifica menu unificado de Respaldo (Cargar Copia / Guardar Copia)
+      await tester.tap(find.text('Respaldo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cargar Copia (.json)'), findsOneWidget);
+      expect(find.text('Guardar Copia (.json)'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Pulsa "Horas muertas:" para resaltar huecos libres en el horario y vuelve a ocultarlos
+      expect(
+        find.byWidgetPredicate(
+          (w) => w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('weekly_gap_'),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.text('Horas muertas:'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('weekly_gap_'),
+        ),
+        findsWidgets,
+      );
+      await tester.tap(find.text('Horas muertas:'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) => w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('weekly_gap_'),
+        ),
+        findsNothing,
+      );
 
       // Ajustar zoom y comprobar persistencia en SQLite
       await tester.tap(find.byTooltip('Alejar'));
@@ -227,8 +262,10 @@ void main() {
       expect(find.text('Ranking Profesores'), findsOneWidget);
       expect(find.text('Resumen de Carga'), findsOneWidget);
 
-      // Exportar horario a PDF con vista previa flotante y guardar en verde
-      await tester.tap(find.text('PDF'));
+      // Exportar horario a PDF desde menu Exportar
+      await tester.tap(find.text('Exportar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Documento PDF'));
       await settleAsync(tester);
       expect(find.text('Vista previa PDF de prueba'), findsOneWidget);
       await tester.tap(find.text('Guardar PDF'));
@@ -244,8 +281,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Exportar horario a PNG HD con vista previa (Guardar verde / Cancelar rojo)
-      await tester.tap(find.text('PNG'));
+      // Exportar horario a PNG HD desde menu Exportar
+      await tester.tap(find.text('Exportar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Imagen PNG (HD)'));
       await waitForFinder(tester, find.text('Vista previa de imagen (PNG)'));
       expect(find.text('Vista previa de imagen (PNG)'), findsOneWidget);
       expect(find.text('Cancelar'), findsOneWidget);
@@ -527,20 +566,40 @@ void main() {
       expect(find.text('Dia'), findsOneWidget);
       expect(find.text('Semana'), findsOneWidget);
 
-      // Capturar PNG completo en pantalla movil, confirmar vista previa y guardar
-      await tester.tap(find.text('PNG'));
+      // Capturar PNG completo en pantalla movil desde Exportar
+      await tester.tap(find.text('Exportar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Imagen PNG (HD)'));
       await waitForFinder(tester, find.text('Vista previa de imagen (PNG)'));
       expect(find.text('Vista previa de imagen (PNG)'), findsOneWidget);
       await tester.tap(find.text('Guardar'));
       await settleAsync(tester);
       expect(env.exportService.lastPngBytes, isNotNull);
 
-      // Abrir hoja inferior de Grupos y activar Grupo B
+      // Deslizar entre dias en vista diaria movil usando PageView
+      final pager = find.byKey(const ValueKey('mobile_day_pager'));
+      expect(pager, findsOneWidget);
+      await tester.drag(pager, const Offset(-320, 0));
+      await tester.pumpAndSettle();
+      final marChip = tester.widget<ChoiceChip>(
+        find.ancestor(of: find.text('Mar'), matching: find.byType(ChoiceChip)),
+      );
+      expect(marChip.selected, isTrue);
+
+      // Abrir hoja inferior de Grupos, validar barra en vivo y activar Grupo B
       await tester.tap(find.text('Grupos'));
       await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('groups_sheet_live_metrics')),
+        findsOneWidget,
+      );
       expect(find.textContaining('Grupo B'), findsWidgets);
       await tester.tap(find.textContaining('Grupo B').first);
       await settleAsync(tester);
+      expect(
+        find.byKey(const ValueKey('groups_sheet_live_metrics')),
+        findsOneWidget,
+      );
 
       // Cerrar hoja y verificar cambio a vista semanal movil
       await tester.tap(find.byIcon(Icons.close));

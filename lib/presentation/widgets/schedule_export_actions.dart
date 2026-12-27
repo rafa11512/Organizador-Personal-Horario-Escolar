@@ -200,7 +200,7 @@ class ScheduleExportCanvas extends StatelessWidget {
                               ),
                             ),
                           ),
-                        for (var h = 0; h < totalHours; h++)
+                        for (var h = 0; h < totalHours; h++) ...[
                           Positioned(
                             top: h * hourHeight,
                             left: 0,
@@ -226,6 +226,9 @@ class ScheduleExportCanvas extends StatelessWidget {
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                           color: palette.textMuted,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -234,6 +237,20 @@ class ScheduleExportCanvas extends StatelessWidget {
                               ),
                             ),
                           ),
+                          Positioned(
+                            top: (h * hourHeight) + (hourHeight / 2),
+                            left: timeColWidth,
+                            right: 0,
+                            height: 1,
+                            child: ColoredBox(
+                              color: palette.borderColor.withValues(
+                                alpha: snapshot.settings.gridStyle == 'dots'
+                                    ? 0.12
+                                    : 0.35,
+                              ),
+                            ),
+                          ),
+                        ],
                         for (var dIdx = 0; dIdx < activeDays.length; dIdx++)
                           Positioned(
                             top: 0,

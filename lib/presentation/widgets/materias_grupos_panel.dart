@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/core/utils/time_utils.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
+import 'package:horario_escolar/domain/services/schedule_calculator.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 
 /// Menu lateral o inferior en forma de arbol para activar/desactivar grupos
@@ -13,11 +14,13 @@ class MateriasGruposPanel extends ConsumerStatefulWidget {
     required this.snapshot,
     this.onClose,
     this.isBottomSheet = false,
+    this.liveMetrics,
   });
 
   final ScheduleSnapshot snapshot;
   final VoidCallback? onClose;
   final bool isBottomSheet;
+  final ScheduleMetrics? liveMetrics;
 
   @override
   ConsumerState<MateriasGruposPanel> createState() =>
@@ -95,6 +98,8 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
               ],
             ),
           ),
+          if (widget.liveMetrics != null)
+            _SheetLiveMetricsBar(metrics: widget.liveMetrics!),
           Expanded(
             child: widget.snapshot.subjects.isEmpty
                 ? Center(
@@ -304,6 +309,105 @@ class _GroupSwitchTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SheetLiveMetricsBar extends StatelessWidget {
+  const _SheetLiveMetricsBar({required this.metrics});
+
+  final ScheduleMetrics metrics;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    const tabular = [FontFeature.tabularFigures()];
+
+    return Container(
+      key: const ValueKey('groups_sheet_live_metrics'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: palette.bgSecondary,
+        border: Border(bottom: BorderSide(color: palette.borderColor)),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                '${metrics.selectedSubjectsCount} mat.',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textMain,
+                  fontFeatures: tabular,
+                ),
+              ),
+              Text(
+                '${metrics.totalHoursPerWeek} hrs',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textMuted,
+                  fontFeatures: tabular,
+                ),
+              ),
+              Text(
+                '${metrics.totalCredits} cred.',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: palette.accentPrimary,
+                  fontFeatures: tabular,
+                ),
+              ),
+            ],
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: metrics.hasCollisions
+                  ? palette.dangerLight
+                  : palette.success.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: metrics.hasCollisions
+                    ? palette.dangerBorder
+                    : palette.success.withValues(alpha: 0.55),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  metrics.hasCollisions
+                      ? Icons.warning_amber_rounded
+                      : Icons.check_circle_outline,
+                  size: 13,
+                  color: metrics.hasCollisions ? palette.danger : palette.success,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  metrics.hasCollisions ? 'Con empalmes' : 'Sin empalmes',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color:
+                        metrics.hasCollisions ? palette.danger : palette.success,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

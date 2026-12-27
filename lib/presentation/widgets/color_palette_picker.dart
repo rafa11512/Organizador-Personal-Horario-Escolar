@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 
-/// Selector visual de color entre la paleta predefinida de 30 tonos.
+/// Selector visual de color entre la paleta predefinida de 24 tonos armonicos.
 class ColorPalettePicker extends StatelessWidget {
   const ColorPalettePicker({
     super.key,
@@ -16,11 +16,18 @@ class ColorPalettePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final normalizedSelected = selectedHex.trim().toLowerCase();
+    final hasKnownColor = kSubjectColorPalette.any(
+      (hex) => hex.toLowerCase() == normalizedSelected,
+    );
+    final options = <String>[
+      if (normalizedSelected.isNotEmpty && !hasKnownColor) selectedHex.trim(),
+      ...kSubjectColorPalette,
+    ];
 
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: kSubjectColorPalette.map((hex) {
+      children: options.map((hex) {
         final isSelected = hex.toLowerCase() == normalizedSelected;
         final color = parseHexColor(hex);
         return Material(

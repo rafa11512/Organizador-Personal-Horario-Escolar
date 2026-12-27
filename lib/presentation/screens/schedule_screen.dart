@@ -32,6 +32,7 @@ class ScheduleScreen extends ConsumerWidget {
     final pendingZoom = ref.watch(scheduleZoomOverrideProvider);
     final zoom = pendingZoom ?? snapshot.settings.scheduleZoom;
     final mobileDayMode = ref.watch(mobileDayViewModeProvider);
+    final highlightGapHours = ref.watch(highlightGapHoursProvider);
     final activeDays = snapshot.settings.activeDays.isEmpty
         ? AppConstants.defaultActiveDays
         : snapshot.settings.activeDays;
@@ -82,19 +83,28 @@ class ScheduleScreen extends ConsumerWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: isCompactScreen && mobileDayMode
-                ? _SingleDayTimelineView(
-                    day: selectedDay,
-                    snapshot: snapshot,
-                    selectedEntries: selectedEntries,
-                    collidingGroupIds: metrics.collidingGroupIds,
-                    onTapSlot: (placed) =>
-                        _showSlotDetailDialog(context, ref, placed),
+                ? _MobileDayPager(
+                    activeDays: activeDays,
+                    selectedDay: selectedDay,
+                    onDayChanged: (day) => ref
+                        .read(selectedMobileDayProvider.notifier)
+                        .select(day),
+                    dayBuilder: (day) => _SingleDayTimelineView(
+                      day: day,
+                      snapshot: snapshot,
+                      selectedEntries: selectedEntries,
+                      collidingGroupIds: metrics.collidingGroupIds,
+                      highlightGaps: highlightGapHours,
+                      onTapSlot: (placed) =>
+                          _showSlotDetailDialog(context, ref, placed),
+                    ),
                   )
                 : _WeeklyTimetableGrid(
                     snapshot: snapshot,
                     selectedEntries: selectedEntries,
                     collidingGroupIds: metrics.collidingGroupIds,
                     zoom: zoom,
+                    highlightGaps: highlightGapHours,
                     onTapSlot: (placed) =>
                         _showSlotDetailDialog(context, ref, placed),
                   ),
@@ -140,9 +150,12 @@ class ScheduleScreen extends ConsumerWidget {
             builder: (ctx, ref, _) {
               final latest =
                   ref.watch(scheduleSnapshotProvider).asData?.value ?? snapshot;
+              final latestMetrics =
+                  ref.watch(scheduleMetricsProvider).asData?.value ?? metrics;
               return MateriasGruposPanel(
                 snapshot: latest,
                 isBottomSheet: true,
+                liveMetrics: latestMetrics,
                 onClose: () => Navigator.of(sheetCtx).pop(),
               );
             },
@@ -483,25 +496,101 @@ class _ScheduleToolbar extends ConsumerWidget {
                   icon: const Icon(Icons.checklist_rtl, size: 18),
                   label: const Text('Grupos'),
                 ),
-              OutlinedButton.icon(
-                onPressed: () => ScheduleExportActions.exportSchedulePng(
-                  context,
-                  ref,
-                  snapshot: snapshot,
-                  metrics: metrics,
+              PopupMenuButton<String>(
+                tooltip: 'Exportar horario',
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 6),
+                constraints: const BoxConstraints(minWidth: 210, maxWidth: 320),
+                color: palette.bgCard,
+                surfaceTintColor: Colors.transparent,
+                elevation: 8,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: palette.borderColor),
                 ),
-                icon: const Icon(Icons.image_outlined, size: 18),
-                label: const Text('PNG'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => ScheduleExportActions.exportSchedulePdf(
-                  context,
-                  ref,
-                  snapshot: snapshot,
-                  metrics: metrics,
+                onSelected: (format) {
+                  if (format == 'png') {
+                    ScheduleExportActions.exportSchedulePng(
+                      context,
+                      ref,
+                      snapshot: snapshot,
+                      metrics: metrics,
+                    );
+                  } else if (format == 'pdf') {
+                    ScheduleExportActions.exportSchedulePdf(
+                      context,
+                      ref,
+                      snapshot: snapshot,
+                      metrics: metrics,
+                    );
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem<String>(
+                    value: 'png',
+                    child: Row(
+                      children: [
+                        Icon(Icons.image_outlined, size: 18),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Imagen PNG (HD)',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'pdf',
+                    child: Row(
+                      children: [
+                        Icon(Icons.picture_as_pdf_outlined, size: 18),
+                        SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Documento PDF',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: palette.bgCard,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: palette.borderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.ios_share_rounded,
+                        size: 16,
+                        color: palette.accentPrimary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Exportar',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: palette.textMain,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: palette.textMuted,
+                      ),
+                    ],
+                  ),
                 ),
-                icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-                label: const Text('PDF'),
               ),
             ],
           ),
@@ -627,6 +716,7 @@ class _SingleDayTimelineView extends StatelessWidget {
     required this.snapshot,
     required this.selectedEntries,
     required this.collidingGroupIds,
+    required this.highlightGaps,
     required this.onTapSlot,
   });
 
@@ -634,6 +724,7 @@ class _SingleDayTimelineView extends StatelessWidget {
   final ScheduleSnapshot snapshot;
   final List<({SubjectModel subject, SubjectGroupModel group})> selectedEntries;
   final Set<String> collidingGroupIds;
+  final bool highlightGaps;
   final ValueChanged<PlacedScheduleSlot> onTapSlot;
 
   @override
@@ -658,12 +749,75 @@ class _SingleDayTimelineView extends StatelessWidget {
       );
     }
 
+    final gapIntervals = highlightGaps
+        ? _computeDayGapIntervals(
+            day: day,
+            selectedEntries: selectedEntries,
+            rangeStartMinutes: 0,
+            rangeEndMinutes: 24 * 60,
+          )
+        : const <({int startMin, int endMin})>[];
+
+    final sortedSlots = List<PlacedScheduleSlot>.from(placedSlots)
+      ..sort((a, b) => a.slot.startMinutes.compareTo(b.slot.startMinutes));
+
+    final items = <Object>[];
+    var nextGapIdx = 0;
+    for (final slot in sortedSlots) {
+      while (nextGapIdx < gapIntervals.length &&
+          gapIntervals[nextGapIdx].endMin <= slot.slot.startMinutes) {
+        items.add(gapIntervals[nextGapIdx]);
+        nextGapIdx++;
+      }
+      items.add(slot);
+    }
+
     return ListView.separated(
       padding: const EdgeInsets.all(12),
-      itemCount: placedSlots.length,
+      itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
-        final placed = placedSlots[index];
+        final item = items[index];
+        if (item is ({int startMin, int endMin})) {
+          final startStr = TimeUtils.formatMinutesToTime(item.startMin);
+          final endStr = TimeUtils.formatMinutesToTime(item.endMin);
+          final dur = _formatGapDuration(item.endMin - item.startMin);
+          return Container(
+            key: ValueKey('mobile_gap_${day}_${item.startMin}'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.warning.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: palette.warning.withValues(alpha: 0.72),
+                width: 1.3,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.hourglass_bottom_rounded,
+                  size: 16,
+                  color: palette.warning,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Hora muerta: $startStr - $endStr ($dur)',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textMain,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final placed = item as PlacedScheduleSlot;
         final baseColor = parseHexColor(placed.subject.colorHex);
         final startStr =
             TimeUtils.formatMinutesToTime(placed.slot.startMinutes);
@@ -740,12 +894,97 @@ class _SingleDayTimelineView extends StatelessWidget {
   }
 }
 
-class _WeeklyTimetableGrid extends StatelessWidget {
+class _MobileDayPager extends StatefulWidget {
+  const _MobileDayPager({
+    required this.activeDays,
+    required this.selectedDay,
+    required this.onDayChanged,
+    required this.dayBuilder,
+  });
+
+  final List<String> activeDays;
+  final String selectedDay;
+  final ValueChanged<String> onDayChanged;
+  final Widget Function(String day) dayBuilder;
+
+  @override
+  State<_MobileDayPager> createState() => _MobileDayPagerState();
+}
+
+class _MobileDayPagerState extends State<_MobileDayPager> {
+  late PageController _pageController;
+  bool _programmaticScroll = false;
+
+  int _indexForDay(String day) {
+    final idx = widget.activeDays.indexOf(day);
+    return idx >= 0 ? idx : 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(
+      initialPage: _indexForDay(widget.selectedDay),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _MobileDayPager oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.activeDays.isEmpty) return;
+    final targetIdx = _indexForDay(widget.selectedDay);
+    if (_pageController.hasClients) {
+      final currentPage = _pageController.page?.round();
+      if (currentPage != targetIdx) {
+        _programmaticScroll = true;
+        _pageController
+            .animateToPage(
+              targetIdx,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+            )
+            .whenComplete(() {
+          if (mounted) _programmaticScroll = false;
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.activeDays.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return PageView.builder(
+      key: const ValueKey('mobile_day_pager'),
+      controller: _pageController,
+      itemCount: widget.activeDays.length,
+      onPageChanged: (index) {
+        if (_programmaticScroll) return;
+        if (index >= 0 && index < widget.activeDays.length) {
+          widget.onDayChanged(widget.activeDays[index]);
+        }
+      },
+      itemBuilder: (context, index) =>
+          widget.dayBuilder(widget.activeDays[index]),
+    );
+  }
+}
+
+class _WeeklyTimetableGrid extends StatefulWidget {
   const _WeeklyTimetableGrid({
     required this.snapshot,
     required this.selectedEntries,
     required this.collidingGroupIds,
     required this.zoom,
+    required this.highlightGaps,
     required this.onTapSlot,
   });
 
@@ -753,23 +992,36 @@ class _WeeklyTimetableGrid extends StatelessWidget {
   final List<({SubjectModel subject, SubjectGroupModel group})> selectedEntries;
   final Set<String> collidingGroupIds;
   final double zoom;
+  final bool highlightGaps;
   final ValueChanged<PlacedScheduleSlot> onTapSlot;
+
+  @override
+  State<_WeeklyTimetableGrid> createState() => _WeeklyTimetableGridState();
+}
+
+class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
+  String? _hoveredDay;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    final activeDays = snapshot.settings.activeDays.isEmpty
+    final activeDays = widget.snapshot.settings.activeDays.isEmpty
         ? AppConstants.defaultActiveDays
-        : snapshot.settings.activeDays;
-    final startHour = snapshot.settings.startHour;
-    final endHour = snapshot.settings.endHour < startHour
+        : widget.snapshot.settings.activeDays;
+    final startHour = widget.snapshot.settings.startHour;
+    final endHour = widget.snapshot.settings.endHour < startHour
         ? startHour
-        : snapshot.settings.endHour;
-    final gridStyle = snapshot.settings.gridStyle;
+        : widget.snapshot.settings.endHour;
+    final gridStyle = widget.snapshot.settings.gridStyle;
+    final weekdayIdx = DateTime.now().weekday - 1;
+    final todayDay =
+        (weekdayIdx >= 0 && weekdayIdx < AppConstants.allDays.length)
+            ? AppConstants.allDays[weekdayIdx]
+            : null;
 
     final totalHours = (endHour - startHour) + 1;
     // Calibracion: el 100% mostrado reproduce el 90% visual anterior.
-    final calibratedZoom = zoom * AppConstants.scheduleZoomVisualBaseline;
+    final calibratedZoom = widget.zoom * AppConstants.scheduleZoomVisualBaseline;
     final hourHeight = 64.0 * calibratedZoom;
     final timeColWidth = 64.0 * calibratedZoom.clamp(0.76, 1.2);
     const headerHeight = 42.0;
@@ -824,25 +1076,61 @@ class _WeeklyTimetableGrid extends StatelessWidget {
                         ),
                       ),
                       for (final day in activeDays)
-                        Container(
-                          width: dayWidth,
-                          decoration: BoxDecoration(
-                            border: Border(
-                              left: BorderSide(
-                                color: palette.timetableHeaderBorder,
+                        Builder(
+                          builder: (_) {
+                            final isToday = day == todayDay;
+                            final isHovered = day == _hoveredDay;
+                            return Container(
+                              width: dayWidth,
+                              decoration: BoxDecoration(
+                                color: isHovered
+                                    ? palette.accentPrimary.withValues(alpha: 0.12)
+                                    : (isToday
+                                        ? palette.accentPrimary
+                                            .withValues(alpha: 0.07)
+                                        : null),
+                                border: Border(
+                                  left: BorderSide(
+                                    color: palette.timetableHeaderBorder,
+                                  ),
+                                  bottom: (isToday || isHovered)
+                                      ? BorderSide(
+                                          color: palette.accentPrimary,
+                                          width: isToday ? 2.0 : 1.5,
+                                        )
+                                      : BorderSide.none,
+                                ),
                               ),
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              day,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: palette.timetableHeaderText,
+                              child: Center(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      day,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: (isToday || isHovered)
+                                            ? palette.accentPrimary
+                                            : palette.timetableHeaderText,
+                                      ),
+                                    ),
+                                    if (isToday && dayWidth >= 78) ...[
+                                      const SizedBox(width: 5),
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: palette.accentPrimary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                     ],
                   ),
@@ -865,8 +1153,8 @@ class _WeeklyTimetableGrid extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          // Lineas horizontales de hora y etiquetas
-                          for (var h = 0; h < totalHours; h++)
+                          // Lineas horizontales de hora, guias de media hora y etiquetas
+                          for (var h = 0; h < totalHours; h++) ...[
                             Positioned(
                               top: h * hourHeight,
                               left: 0,
@@ -904,6 +1192,9 @@ class _WeeklyTimetableGrid extends StatelessWidget {
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w600,
                                               color: palette.textMuted,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
                                             ),
                                           ),
                                         ),
@@ -913,23 +1204,51 @@ class _WeeklyTimetableGrid extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          // Columnas de dias con sus bloques posicionados
+                            if (hourHeight >= 38)
+                              Positioned(
+                                top: (h * hourHeight) + (hourHeight / 2),
+                                left: timeColWidth,
+                                right: 0,
+                                height: 1,
+                                child: IgnorePointer(
+                                  child: ColoredBox(
+                                    color: palette.borderColor.withValues(
+                                      alpha: gridStyle == 'dots' ? 0.10 : 0.34,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                          // Columnas de dias con hover, hoy, huecos libres y bloques
                           for (var dIdx = 0; dIdx < activeDays.length; dIdx++)
                             Positioned(
                               top: 0,
                               left: timeColWidth + dIdx * dayWidth,
                               width: dayWidth,
                               height: bodyHeight,
-                              child: _DayColumnOverlay(
-                                day: activeDays[dIdx],
-                                width: dayWidth,
-                                startHour: startHour,
-                                endHour: endHour,
-                                hourHeight: hourHeight,
-                                gridStyle: gridStyle,
-                                selectedEntries: selectedEntries,
-                                collidingGroupIds: collidingGroupIds,
-                                onTapSlot: onTapSlot,
+                              child: MouseRegion(
+                                onEnter: (_) => setState(
+                                  () => _hoveredDay = activeDays[dIdx],
+                                ),
+                                onExit: (_) {
+                                  if (_hoveredDay == activeDays[dIdx]) {
+                                    setState(() => _hoveredDay = null);
+                                  }
+                                },
+                                child: _DayColumnOverlay(
+                                  day: activeDays[dIdx],
+                                  width: dayWidth,
+                                  startHour: startHour,
+                                  endHour: endHour,
+                                  hourHeight: hourHeight,
+                                  gridStyle: gridStyle,
+                                  isToday: activeDays[dIdx] == todayDay,
+                                  isHovered: activeDays[dIdx] == _hoveredDay,
+                                  highlightGaps: widget.highlightGaps,
+                                  selectedEntries: widget.selectedEntries,
+                                  collidingGroupIds: widget.collidingGroupIds,
+                                  onTapSlot: widget.onTapSlot,
+                                ),
                               ),
                             ),
                         ],
@@ -946,6 +1265,62 @@ class _WeeklyTimetableGrid extends StatelessWidget {
   }
 }
 
+List<({int startMin, int endMin})> _computeDayGapIntervals({
+  required String day,
+  required List<({SubjectModel subject, SubjectGroupModel group})> selectedEntries,
+  required int rangeStartMinutes,
+  required int rangeEndMinutes,
+}) {
+  final rawIntervals = <({int startMin, int endMin})>[];
+
+  for (final entry in selectedEntries) {
+    for (final slot in entry.group.schedule) {
+      if (slot.day != day) continue;
+      final s = slot.startMinutes.clamp(rangeStartMinutes, rangeEndMinutes);
+      final e = slot.endMinutes.clamp(rangeStartMinutes, rangeEndMinutes);
+      if (e > s) {
+        rawIntervals.add((startMin: s, endMin: e));
+      }
+    }
+  }
+  if (rawIntervals.length < 2) return const [];
+
+  rawIntervals.sort((a, b) => a.startMin.compareTo(b.startMin));
+  final merged = <({int startMin, int endMin})>[rawIntervals.first];
+  for (var i = 1; i < rawIntervals.length; i++) {
+    final curr = rawIntervals[i];
+    final last = merged.last;
+    if (curr.startMin <= last.endMin) {
+      if (curr.endMin > last.endMin) {
+        merged[merged.length - 1] = (
+          startMin: last.startMin,
+          endMin: curr.endMin,
+        );
+      }
+    } else {
+      merged.add(curr);
+    }
+  }
+
+  final gaps = <({int startMin, int endMin})>[];
+  for (var i = 1; i < merged.length; i++) {
+    final prevEnd = merged[i - 1].endMin;
+    final nextStart = merged[i].startMin;
+    if (nextStart - prevEnd >= 30) {
+      gaps.add((startMin: prevEnd, endMin: nextStart));
+    }
+  }
+  return gaps;
+}
+
+String _formatGapDuration(int minutes) {
+  final hours = minutes ~/ 60;
+  final mins = minutes % 60;
+  if (hours > 0 && mins > 0) return '${hours}h ${mins}m libre';
+  if (hours > 0) return '${hours}h libre';
+  return '${mins}m libre';
+}
+
 class _DayColumnOverlay extends StatelessWidget {
   const _DayColumnOverlay({
     required this.day,
@@ -954,6 +1329,9 @@ class _DayColumnOverlay extends StatelessWidget {
     required this.endHour,
     required this.hourHeight,
     required this.gridStyle,
+    required this.isToday,
+    required this.isHovered,
+    required this.highlightGaps,
     required this.selectedEntries,
     required this.collidingGroupIds,
     required this.onTapSlot,
@@ -965,6 +1343,9 @@ class _DayColumnOverlay extends StatelessWidget {
   final int endHour;
   final double hourHeight;
   final String gridStyle;
+  final bool isToday;
+  final bool isHovered;
+  final bool highlightGaps;
   final List<({SubjectModel subject, SubjectGroupModel group})> selectedEntries;
   final Set<String> collidingGroupIds;
   final ValueChanged<PlacedScheduleSlot> onTapSlot;
@@ -977,10 +1358,27 @@ class _DayColumnOverlay extends StatelessWidget {
       selectedGroups: selectedEntries,
       collidingGroupIds: collidingGroupIds,
     );
+    final gapIntervals = highlightGaps
+        ? _computeDayGapIntervals(
+            day: day,
+            selectedEntries: selectedEntries,
+            rangeStartMinutes: startHour * 60,
+            rangeEndMinutes: (endHour + 1) * 60,
+          )
+        : const <({int startMin, int endMin})>[];
+
+    final Color? columnWash = isHovered
+        ? palette.accentPrimary.withValues(alpha: palette.isDark ? 0.05 : 0.035)
+        : (isToday
+            ? palette.accentPrimary.withValues(
+                alpha: palette.isDark ? 0.025 : 0.02,
+              )
+            : null);
 
     return ClipRect(
       child: Container(
         decoration: BoxDecoration(
+          color: columnWash,
           border: Border(
             left: BorderSide(
               color: gridStyle == 'dots'
@@ -991,9 +1389,66 @@ class _DayColumnOverlay extends StatelessWidget {
         ),
         child: Stack(
           children: [
+            for (final gap in gapIntervals) _buildGapHighlight(gap, palette),
             for (final placed in placedSlots)
               _buildPositionedBlock(placed),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGapHighlight(
+    ({int startMin, int endMin}) gap,
+    AppPalette palette,
+  ) {
+    final top = ((gap.startMin / 60.0) - startHour) * hourHeight;
+    final height = ((gap.endMin - gap.startMin) / 60.0) * hourHeight;
+    final durationMinutes = gap.endMin - gap.startMin;
+
+    return Positioned(
+      top: top,
+      left: 3,
+      right: 3,
+      height: height,
+      child: IgnorePointer(
+        child: Container(
+          key: ValueKey('weekly_gap_${day}_${gap.startMin}'),
+          decoration: BoxDecoration(
+            color: palette.warning.withValues(
+              alpha: palette.isDark ? 0.16 : 0.18,
+            ),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: palette.warning.withValues(alpha: 0.72),
+              width: 1.4,
+            ),
+          ),
+          child: (height >= 30 && width >= 72)
+              ? Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.bgCard.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _formatGapDuration(durationMinutes),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: palette.warning,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                )
+              : null,
         ),
       ),
     );

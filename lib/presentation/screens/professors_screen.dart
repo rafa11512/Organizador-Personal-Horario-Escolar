@@ -805,6 +805,7 @@ class _StarRatingRow extends StatelessWidget {
             fontSize: starSize <= 15 ? 11.5 : 12.5,
             fontWeight: FontWeight.w700,
             color: palette.textMain,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],

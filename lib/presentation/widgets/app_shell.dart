@@ -423,16 +423,93 @@ class AppShell extends ConsumerWidget {
             label: const Text('Recargar'),
           ),
           const SizedBox(width: 6),
-          OutlinedButton.icon(
-            onPressed: () => BackupActions.importBackup(context, ref),
-            icon: const Icon(Icons.upload_file_outlined, size: 17),
-            label: const Text('Cargar Copia'),
-          ),
-          const SizedBox(width: 6),
-          FilledButton.tonalIcon(
-            onPressed: () => BackupActions.exportBackup(context, ref),
-            icon: const Icon(Icons.download_outlined, size: 17),
-            label: const Text('Guardar Copia'),
+          PopupMenuButton<String>(
+            tooltip: 'Opciones de respaldo',
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 6),
+            constraints: const BoxConstraints(minWidth: 220, maxWidth: 340),
+            color: palette.bgCard,
+            surfaceTintColor: Colors.transparent,
+            elevation: 8,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: palette.borderColor),
+            ),
+            onSelected: (action) {
+              if (action == 'import') {
+                BackupActions.importBackup(context, ref);
+              } else if (action == 'export') {
+                BackupActions.exportBackup(context, ref);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(
+                value: 'import',
+                child: Row(
+                  children: [
+                    Icon(Icons.upload_file_outlined, size: 17),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Cargar Copia (.json)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'export',
+                child: Row(
+                  children: [
+                    Icon(Icons.download_outlined, size: 17),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Guardar Copia (.json)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: palette.accentLight,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: palette.accentPrimary.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.folder_copy_outlined,
+                    size: 16,
+                    color: palette.accentPrimary,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    'Respaldo',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: palette.accentPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: palette.accentPrimary,
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(width: 12),
         ] else

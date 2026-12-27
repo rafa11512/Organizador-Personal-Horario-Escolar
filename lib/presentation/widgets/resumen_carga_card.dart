@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/domain/services/schedule_calculator.dart';
+import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 
 /// Tarjeta resumen con las metricas academicas calculadas en tiempo real.
-class ResumenCargaCard extends StatelessWidget {
+class ResumenCargaCard extends ConsumerWidget {
   const ResumenCargaCard({
     super.key,
     required this.metrics,
@@ -13,9 +15,18 @@ class ResumenCargaCard extends StatelessWidget {
   final ScheduleMetrics metrics;
   final bool compact;
 
+  void _toggleGapHighlight(WidgetRef ref) {
+    final nextValue = !ref.read(highlightGapHoursProvider);
+    ref.read(highlightGapHoursProvider.notifier).setHighlighted(nextValue);
+    if (nextValue && ref.read(currentSectionProvider) != AppSection.schedule) {
+      ref.read(currentSectionProvider.notifier).select(AppSection.schedule);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = AppPalette.of(context);
+    final highlightGaps = ref.watch(highlightGapHoursProvider);
 
     if (compact) {
       return Container(
@@ -42,10 +53,51 @@ class ResumenCargaCard extends StatelessWidget {
               label: '${metrics.totalCredits} cred.',
               color: palette.textMain,
             ),
-            _CompactBadge(
-              label:
-                  '${metrics.gapHours.toStringAsFixed(metrics.gapHours % 1 == 0 ? 0 : 1)}h libres',
-              color: palette.warning,
+            Tooltip(
+              message: highlightGaps
+                  ? 'Ocultar huecos libres en el horario'
+                  : 'Pulsa para resaltar horas muertas en el horario',
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => _toggleGapHighlight(ref),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: highlightGaps
+                          ? palette.warning.withValues(alpha: 0.18)
+                          : palette.warning.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: highlightGaps
+                            ? palette.warning
+                            : palette.warning.withValues(alpha: 0.38),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.hourglass_bottom_rounded,
+                          size: 13,
+                          color: palette.warning,
+                        ),
+                        const SizedBox(width: 4),
+                        _CompactBadge(
+                          label:
+                              '${metrics.gapHours.toStringAsFixed(metrics.gapHours % 1 == 0 ? 0 : 1)}h libres',
+                          color: palette.warning,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -113,11 +165,71 @@ class ResumenCargaCard extends StatelessWidget {
             value: metrics.averageProfessorRating.toStringAsFixed(1),
             valueColor: palette.textMain,
           ),
-          _StatRow(
-            label: 'Horas muertas:',
-            value:
-                '${metrics.gapHours.toStringAsFixed(metrics.gapHours % 1 == 0 ? 0 : 1)} hrs',
-            valueColor: palette.warning,
+          Tooltip(
+            message: highlightGaps
+                ? 'Ocultar huecos en el horario'
+                : 'Pulsa para resaltar estos huecos en el horario',
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _toggleGapHighlight(ref),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  margin: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: highlightGaps
+                        ? palette.warning.withValues(alpha: 0.16)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: highlightGaps
+                          ? palette.warning.withValues(alpha: 0.72)
+                          : palette.warning.withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.hourglass_bottom_rounded,
+                        size: 14,
+                        color: palette.warning,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          'Horas muertas:',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: highlightGaps
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: highlightGaps
+                                ? palette.textMain
+                                : palette.textMuted,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${metrics.gapHours.toStringAsFixed(metrics.gapHours % 1 == 0 ? 0 : 1)} hrs',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.warning,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
           Divider(height: 16, color: palette.borderColor),
           Row(
@@ -202,6 +314,7 @@ class _StatRow extends StatelessWidget {
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
               color: valueColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
