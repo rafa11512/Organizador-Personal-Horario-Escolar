@@ -9,9 +9,13 @@ class StringListConverter extends TypeConverter<List<String>, String> {
   @override
   List<String> fromSql(String fromDb) {
     if (fromDb.trim().isEmpty) return const [];
-    final decoded = jsonDecode(fromDb);
-    if (decoded is! List) return const [];
-    return decoded.map((e) => e.toString()).toList(growable: false);
+    try {
+      final decoded = jsonDecode(fromDb);
+      if (decoded is! List) return const [];
+      return decoded.map((e) => e.toString()).toList(growable: false);
+    } on FormatException {
+      return const [];
+    }
   }
 
   @override
@@ -54,16 +58,14 @@ class Subjects extends Table {
 /// Grupos disponibles dentro de cada materia.
 class SubjectGroups extends Table {
   TextColumn get id => text()();
-  TextColumn get subjectId => text().references(
-        Subjects,
-        #id,
-        onDelete: KeyAction.cascade,
-      )();
+  TextColumn get subjectId =>
+      text().references(Subjects, #id, onDelete: KeyAction.cascade)();
   TextColumn get groupCode => text()();
   TextColumn get classroom => text()();
   TextColumn get professor => text()();
   RealColumn get professorRating => real().withDefault(const Constant(0.0))();
-  TextColumn get professorDifficulty => text().withDefault(const Constant(''))();
+  TextColumn get professorDifficulty =>
+      text().withDefault(const Constant(''))();
   TextColumn get tags => text().map(const StringListConverter())();
   TextColumn get review => text().withDefault(const Constant(''))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
@@ -75,11 +77,8 @@ class SubjectGroups extends Table {
 /// Bloques horarios de un grupo almacenados como minutos desde medianoche.
 class ScheduleSlots extends Table {
   TextColumn get id => text()();
-  TextColumn get groupId => text().references(
-        SubjectGroups,
-        #id,
-        onDelete: KeyAction.cascade,
-      )();
+  TextColumn get groupId =>
+      text().references(SubjectGroups, #id, onDelete: KeyAction.cascade)();
   TextColumn get day => text()();
   IntColumn get startMinutes => integer()();
   IntColumn get endMinutes => integer()();
@@ -100,16 +99,10 @@ class Drafts extends Table {
 
 /// Relacion muchos-a-muchos entre borradores y grupos seleccionados.
 class DraftSelections extends Table {
-  TextColumn get draftId => text().references(
-        Drafts,
-        #id,
-        onDelete: KeyAction.cascade,
-      )();
-  TextColumn get groupId => text().references(
-        SubjectGroups,
-        #id,
-        onDelete: KeyAction.cascade,
-      )();
+  TextColumn get draftId =>
+      text().references(Drafts, #id, onDelete: KeyAction.cascade)();
+  TextColumn get groupId =>
+      text().references(SubjectGroups, #id, onDelete: KeyAction.cascade)();
 
   @override
   Set<Column<Object>> get primaryKey => {draftId, groupId};

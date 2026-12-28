@@ -467,7 +467,9 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
               .map(
                 (s) => _EditableSlot(
                   id: s.id,
-                  day: s.day,
+                  day: AppConstants.allDays.contains(s.day)
+                      ? s.day
+                      : AppConstants.allDays.first,
                   startMinutes: s.startMinutes,
                   endMinutes: s.endMinutes,
                 ),
@@ -603,6 +605,7 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                     const SizedBox(width: 4),
                     for (var s = 1; s <= 5; s++)
                       IconButton(
+                        tooltip: '$s estrellas',
                         visualDensity: VisualDensity.compact,
                         onPressed: () => setState(() => _rating = s.toDouble()),
                         icon: Icon(
@@ -614,6 +617,11 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                               : palette.textDim,
                           size: 22,
                         ),
+                      ),
+                    if (_rating > 0)
+                      TextButton(
+                        onPressed: () => setState(() => _rating = 0),
+                        child: const Text('Limpiar'),
                       ),
                   ],
                 ),

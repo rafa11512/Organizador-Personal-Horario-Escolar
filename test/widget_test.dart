@@ -101,11 +101,13 @@ void main() {
   });
 
   Future<
-      ({
-        AppDatabase db,
-        ScheduleRepository repo,
-        _FakeExportDeliveryService exportService,
-      })> pumpTestApp(
+    ({
+      AppDatabase db,
+      ScheduleRepository repo,
+      _FakeExportDeliveryService exportService,
+    })
+  >
+  pumpTestApp(
     WidgetTester tester, {
     required Size surfaceSize,
     DatabaseLocationInfo locationInfo = const DatabaseLocationInfo(
@@ -133,7 +135,9 @@ void main() {
           appDatabaseProvider.overrideWith((ref) async => db),
           scheduleRepositoryProvider.overrideWith((ref) async => repo),
           initialSeedJsonProvider.overrideWith((ref) async => seedJson),
-          backupIoServiceProvider.overrideWithValue(const _FakeBackupIoService()),
+          backupIoServiceProvider.overrideWithValue(
+            const _FakeBackupIoService(),
+          ),
           exportDeliveryServiceProvider.overrideWithValue(exportService),
         ],
         child: const HorarioEscolarApp(),
@@ -176,10 +180,7 @@ void main() {
   testWidgets(
     'Escritorio: muestra horario, alterna tema Claro/Oscuro, exporta PDF/PNG y navega entre vistas',
     (WidgetTester tester) async {
-      final env = await pumpTestApp(
-        tester,
-        surfaceSize: const Size(1280, 800),
-      );
+      final env = await pumpTestApp(tester, surfaceSize: const Size(1280, 800));
 
       expect(find.text('Mi Horario'), findsOneWidget);
       expect(find.text('Semestre Ago - Dic 2026'), findsOneWidget);
@@ -201,7 +202,8 @@ void main() {
       // Pulsa "Horas muertas:" para resaltar huecos libres en el horario y vuelve a ocultarlos
       expect(
         find.byWidgetPredicate(
-          (w) => w.key is ValueKey<String> &&
+          (w) =>
+              w.key is ValueKey<String> &&
               (w.key! as ValueKey<String>).value.startsWith('weekly_gap_'),
         ),
         findsNothing,
@@ -210,7 +212,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byWidgetPredicate(
-          (w) => w.key is ValueKey<String> &&
+          (w) =>
+              w.key is ValueKey<String> &&
               (w.key! as ValueKey<String>).value.startsWith('weekly_gap_'),
         ),
         findsWidgets,
@@ -219,7 +222,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.byWidgetPredicate(
-          (w) => w.key is ValueKey<String> &&
+          (w) =>
+              w.key is ValueKey<String> &&
               (w.key! as ValueKey<String>).value.startsWith('weekly_gap_'),
         ),
         findsNothing,
@@ -275,10 +279,7 @@ void main() {
       }
       expect(env.exportService.lastPdfBytes, isNotNull);
       expect(env.exportService.lastPdfFileName, 'horario_escolar.pdf');
-      expect(
-        find.text('Documento PDF guardado en prueba.'),
-        findsOneWidget,
-      );
+      expect(find.text('Documento PDF guardado en prueba.'), findsOneWidget);
       await tester.pumpAndSettle();
 
       // Exportar horario a PNG HD desde menu Exportar
@@ -289,34 +290,32 @@ void main() {
       expect(find.text('Vista previa de imagen (PNG)'), findsOneWidget);
       expect(find.text('Cancelar'), findsOneWidget);
       await tester.tap(find.text('Guardar'));
-      for (var i = 0;
-          i < 12 &&
-              find.text('Imagen PNG exportada en prueba.').evaluate().isEmpty;
-          i++) {
+      for (
+        var i = 0;
+        i < 12 &&
+            find.text('Imagen PNG exportada en prueba.').evaluate().isEmpty;
+        i++
+      ) {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(env.exportService.lastPngBytes, isNotNull);
-      expect(
-        env.exportService.lastPngBytes!.take(4).toList(),
-        [137, 80, 78, 71],
-      );
+      expect(env.exportService.lastPngBytes!.take(4).toList(), [
+        137,
+        80,
+        78,
+        71,
+      ]);
       expect(find.text('Imagen PNG exportada en prueba.'), findsOneWidget);
       await tester.pumpAndSettle();
 
       // El boton de cabecera alterna entre Oscuro (muestra 'Claro') y Claro (muestra 'Oscuro').
       await tester.tap(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Claro'),
-        ),
+        find.descendant(of: find.byType(AppBar), matching: find.text('Claro')),
       );
       await settleAsync(tester);
       expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Oscuro'),
-        ),
+        find.descendant(of: find.byType(AppBar), matching: find.text('Oscuro')),
         findsOneWidget,
       );
 
@@ -402,10 +401,7 @@ void main() {
 
       // Al volver de un tema personalizado, el boton rapido vuelve a ofrecer 'Oscuro'.
       expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Oscuro'),
-        ),
+        find.descendant(of: find.byType(AppBar), matching: find.text('Oscuro')),
         findsOneWidget,
       );
 
@@ -436,10 +432,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.4;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      final env = await pumpTestApp(
-        tester,
-        surfaceSize: const Size(1280, 800),
-      );
+      final env = await pumpTestApp(tester, surfaceSize: const Size(1280, 800));
 
       // Insertar bloque que termina apenas 2 min dentro de startHour (07:02 con startHour=7)
       await env.repo.updateSettings(startHour: 7, endHour: 18);
@@ -538,11 +531,17 @@ void main() {
 
       // El bloque restante debe mostrar 'Jue', no el 'Mar' eliminado
       expect(
-        find.descendant(of: find.byType(AlertDialog), matching: find.text('Jue')),
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Jue'),
+        ),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: find.byType(AlertDialog), matching: find.text('Mar')),
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Mar'),
+        ),
         findsNothing,
       );
       await tester.tap(find.text('Cancelar'));
@@ -659,11 +658,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verifica que dificultad vacia ('Sin definir') no se sobreescribe a 'Media'
-      final sortedGroups = (await mobileEnv.repo.loadSnapshot())
-          .subjects
-          .expand((s) => s.groups)
-          .toList()
-        ..sort((a, b) => b.professorRating.compareTo(a.professorRating));
+      final sortedGroups =
+          (await mobileEnv.repo.loadSnapshot()).subjects
+              .expand((s) => s.groups)
+              .toList()
+            ..sort((a, b) => b.professorRating.compareTo(a.professorRating));
       final topGroupId = sortedGroups.first.id;
       await mobileEnv.repo.updateGroupEvaluation(
         groupId: topGroupId,
@@ -678,8 +677,7 @@ void main() {
       expect(find.text('Sin definir'), findsOneWidget);
       await tester.tap(find.text('Guardar evaluacion'));
       await settleAsync(tester);
-      final afterEval = (await mobileEnv.repo.loadSnapshot())
-          .subjects
+      final afterEval = (await mobileEnv.repo.loadSnapshot()).subjects
           .expand((s) => s.groups)
           .firstWhere((g) => g.id == topGroupId);
       expect(afterEval.professorDifficulty, '');
@@ -728,6 +726,103 @@ void main() {
       await settleAsync(tester);
       expect(find.text('Resumen de Carga'), findsOneWidget);
       await disposeTestApp(tester, shortDesktopEnv.db);
+    },
+  );
+
+  testWidgets(
+    'Regresion Android/Windows: horas muertas menores a 30 min, limpiar estrellas en grupo y cambio de dias activos',
+    (WidgetTester tester) async {
+      // 1. Hueco de 20 min (09:00-09:20) se resalta al activar Horas muertas y limpiar estrellas funciona
+      final desktopEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(1280, 800),
+      );
+      final subId = await desktopEnv.repo.upsertSubject(
+        code: 'GAP-1',
+        name: 'Laboratorio Breve',
+        colorHex: '#2F6FA8',
+        credits: 2,
+        hoursPerWeek: 2,
+      );
+      final grpId = await desktopEnv.repo.upsertGroup(
+        subjectId: subId,
+        groupCode: 'U',
+        classroom: 'A-1',
+        professor: 'Prof Breve',
+        professorRating: 4.0,
+        professorDifficulty: 'Media',
+        tags: const [],
+        review: '',
+        schedule: const [
+          ScheduleSlotModel(
+            id: '',
+            day: 'Lun',
+            startMinutes: 720, // 12:00
+            endMinutes: 750, // 12:30
+          ),
+          ScheduleSlotModel(
+            id: '',
+            day: 'Lun',
+            startMinutes: 770, // 12:50 (20 min hueco)
+            endMinutes: 840, // 14:00
+          ),
+        ],
+      );
+      await desktopEnv.repo.createDraft(
+        name: 'Prueba Hueco Corto',
+        copyCurrentSelection: false,
+      );
+      await desktopEnv.repo.toggleGroupInActiveDraft(grpId);
+      await settleAsync(tester);
+
+      await tester.tap(find.text('Horas muertas:'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('weekly_gap_Lun_750')), findsOneWidget);
+
+      await tester.tap(find.text('Gestor de Materias'));
+      await settleAsync(tester);
+      final manageScrollable = find.descendant(
+        of: find.byKey(const ValueKey('manage_subjects_list')),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byTooltip('Editar grupo').last,
+        240,
+        scrollable: manageScrollable,
+      );
+      await tester.tap(find.byTooltip('Editar grupo').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Limpiar'), findsOneWidget);
+      await tester.tap(find.text('Limpiar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar grupo'));
+      await settleAsync(tester);
+      final updatedSnap = await tester.runAsync(desktopEnv.repo.loadSnapshot);
+      final updatedGroup = updatedSnap!.subjects
+          .expand((s) => s.groups)
+          .firstWhere((g) => g.id == grpId);
+      expect(updatedGroup.professorRating, 0.0);
+      await disposeTestApp(tester, desktopEnv.db);
+
+      // 2. Movil: cambio de activeDays conservando misma longitud sincroniza el paginador diario
+      final mobileEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(390, 844),
+      );
+      await mobileEnv.repo.updateSettings(
+        activeDays: const ['Lun', 'Mar', 'Mie', 'Jue', 'Sab'],
+      );
+      await settleAsync(tester);
+      expect(find.text('Sab'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sab'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sab'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Sin clases programadas para Sab en este borrador.'),
+        findsOneWidget,
+      );
+      await disposeTestApp(tester, mobileEnv.db);
     },
   );
 }

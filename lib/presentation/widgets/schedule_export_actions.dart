@@ -44,14 +44,15 @@ class ScheduleExportCanvas extends StatelessWidget {
     const dayColWidth = 152.0;
     const hourHeight = 56.0;
     const headerHeight = 40.0;
-    final canvasWidth =
-        (timeColWidth + activeDays.length * dayColWidth + 34).clamp(760.0, 1400.0);
-    final actualDayWidth = (canvasWidth - 34 - timeColWidth) / activeDays.length;
+    final canvasWidth = (timeColWidth + activeDays.length * dayColWidth + 34)
+        .clamp(760.0, 1400.0);
+    final actualDayWidth =
+        (canvasWidth - 34 - timeColWidth) / activeDays.length;
     final bodyHeight = totalHours * hourHeight;
 
-    final selectedEntries = ScheduleCalculator.getSelectedGroups(snapshot)
-        .map((e) => (subject: e.subject, group: e.group))
-        .toList(growable: false);
+    final selectedEntries = ScheduleCalculator.getSelectedGroups(
+      snapshot,
+    ).map((e) => (subject: e.subject, group: e.group)).toList(growable: false);
 
     final draftName = snapshot.activeDraft?.name ?? 'Principal';
     final gapStr =
@@ -195,8 +196,9 @@ class ScheduleExportCanvas extends StatelessWidget {
                           Positioned.fill(
                             child: CustomPaint(
                               painter: DotGridPainter(
-                                dotColor:
-                                    palette.borderLight.withValues(alpha: 0.65),
+                                dotColor: palette.borderLight.withValues(
+                                  alpha: 0.65,
+                                ),
                               ),
                             ),
                           ),
@@ -209,7 +211,9 @@ class ScheduleExportCanvas extends StatelessWidget {
                             child: Container(
                               decoration: BoxDecoration(
                                 border: Border(
-                                  bottom: BorderSide(color: palette.borderColor),
+                                  bottom: BorderSide(
+                                    color: palette.borderColor,
+                                  ),
                                 ),
                               ),
                               child: Row(
@@ -296,7 +300,7 @@ class ScheduleExportCanvas extends StatelessWidget {
     required int endHour,
     required double hourHeight,
     required List<({SubjectModel subject, SubjectGroupModel group})>
-        selectedEntries,
+    selectedEntries,
   }) {
     final placedSlots = TimetableLayoutEngine.layoutDaySlots(
       day: day,
@@ -434,9 +438,7 @@ class ScheduleExportActions {
 
       final ui.Image image = await renderObject.toImage(pixelRatio: pixelRatio);
       try {
-        final byteData = await image.toByteData(
-          format: ui.ImageByteFormat.png,
-        );
+        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
         if (byteData == null) {
           throw StateError('No se pudieron generar los bytes PNG.');
         }
@@ -475,10 +477,7 @@ class ScheduleExportActions {
           previewChild: InteractiveViewer(
             minScale: 0.5,
             maxScale: 3.0,
-            child: Image.memory(
-              pngBytes,
-              fit: BoxFit.contain,
-            ),
+            child: Image.memory(pngBytes, fit: BoxFit.contain),
           ),
           actions: [
             FilledButton.icon(
@@ -605,12 +604,14 @@ class _ExportPreviewModalShell extends StatelessWidget {
     required this.icon,
     required this.previewChild,
     required this.actions,
+    this.errorMessage,
   });
 
   final String title;
   final IconData icon;
   final Widget previewChild;
   final List<Widget> actions;
+  final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -678,6 +679,38 @@ class _ExportPreviewModalShell extends StatelessWidget {
                 child: previewChild,
               ),
             ),
+            if (errorMessage != null)
+              Container(
+                margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.dangerLight,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: palette.dangerBorder),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: palette.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        errorMessage!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: palette.textMain,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               decoration: BoxDecoration(
@@ -723,6 +756,7 @@ class _PdfPreviewModal extends StatefulWidget {
 
 class _PdfPreviewModalState extends State<_PdfPreviewModal> {
   bool _busy = false;
+  String? _inlineError;
   PdfPageFormat? _cachedFormat;
   Future<Uint8List>? _cachedFuture;
 
@@ -731,14 +765,24 @@ class _PdfPreviewModalState extends State<_PdfPreviewModal> {
       return _cachedFuture!;
     }
     _cachedFormat = format;
-    final future = widget.buildBytes(format);
+    late final Future<Uint8List> future;
+    future = widget.buildBytes(format).catchError((Object err, StackTrace st) {
+      if (identical(_cachedFuture, future)) {
+        _cachedFuture = null;
+        _cachedFormat = null;
+      }
+      Error.throwWithStackTrace(err, st);
+    });
     _cachedFuture = future;
     return future;
   }
 
   Future<void> _handleSave() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _inlineError = null;
+    });
     try {
       final pdfBytes = await _loadPdfBytes(widget.initialFormat);
       final outcome = await widget.delivery.saveOrSharePdf(
@@ -753,14 +797,20 @@ class _PdfPreviewModalState extends State<_PdfPreviewModal> {
       setState(() => _busy = false);
     } catch (err) {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _inlineError = 'Error al generar o guardar el PDF: $err';
+      });
       widget.onError(err);
     }
   }
 
   Future<void> _handlePrint() async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _inlineError = null;
+    });
     try {
       final outcome = await widget.delivery.previewAndPrintPdf(
         onLayout: _loadPdfBytes,
@@ -775,7 +825,10 @@ class _PdfPreviewModalState extends State<_PdfPreviewModal> {
       setState(() => _busy = false);
     } catch (err) {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _inlineError = 'Error al imprimir el PDF: $err';
+      });
       widget.onError(err);
     }
   }
@@ -785,11 +838,14 @@ class _PdfPreviewModalState extends State<_PdfPreviewModal> {
     return _ExportPreviewModalShell(
       title: widget.title,
       icon: Icons.picture_as_pdf_outlined,
-      previewChild: widget.delivery.buildPdfPreviewWidget(
-        onLayout: _loadPdfBytes,
-        initialFormat: widget.initialFormat,
-        documentName: widget.documentName,
-      ) as Widget,
+      errorMessage: _inlineError,
+      previewChild:
+          widget.delivery.buildPdfPreviewWidget(
+                onLayout: _loadPdfBytes,
+                initialFormat: widget.initialFormat,
+                documentName: widget.documentName,
+              )
+              as Widget,
       actions: [
         FilledButton.icon(
           style: FilledButton.styleFrom(

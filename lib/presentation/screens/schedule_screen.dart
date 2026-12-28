@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:horario_escolar/core/constants/app_constants.dart';
@@ -37,12 +38,13 @@ class ScheduleScreen extends ConsumerWidget {
         ? AppConstants.defaultActiveDays
         : snapshot.settings.activeDays;
     final selectedDayRaw = ref.watch(selectedMobileDayProvider);
-    final selectedDay =
-        activeDays.contains(selectedDayRaw) ? selectedDayRaw : activeDays.first;
+    final selectedDay = activeDays.contains(selectedDayRaw)
+        ? selectedDayRaw
+        : activeDays.first;
 
-    final selectedEntries = ScheduleCalculator.getSelectedGroups(snapshot)
-        .map((e) => (subject: e.subject, group: e.group))
-        .toList(growable: false);
+    final selectedEntries = ScheduleCalculator.getSelectedGroups(
+      snapshot,
+    ).map((e) => (subject: e.subject, group: e.group)).toList(growable: false);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -118,10 +120,7 @@ class ScheduleScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ...headerControls,
-                SizedBox(
-                  height: 280,
-                  child: scheduleSurface,
-                ),
+                SizedBox(height: 280, child: scheduleSurface),
               ],
             ),
           );
@@ -368,8 +367,9 @@ class _ScheduleToolbar extends ConsumerWidget {
                 drafts: snapshot.drafts,
                 activeDraft: activeDraft,
                 onSelected: (draftId) async {
-                  final repo =
-                      await ref.read(scheduleRepositoryProvider.future);
+                  final repo = await ref.read(
+                    scheduleRepositoryProvider.future,
+                  );
                   await repo.switchDraft(draftId);
                 },
               ),
@@ -604,12 +604,13 @@ class _ScheduleToolbar extends ConsumerWidget {
     WidgetRef ref,
     double nextZoom,
   ) async {
-    final normalized = (nextZoom.clamp(
-              AppConstants.minScheduleZoom,
-              AppConstants.maxScheduleZoom,
-            ) *
-            10)
-        .round() /
+    final normalized =
+        (nextZoom.clamp(
+                  AppConstants.minScheduleZoom,
+                  AppConstants.maxScheduleZoom,
+                ) *
+                10)
+            .round() /
         10.0;
     ref.read(scheduleZoomOverrideProvider.notifier).setPending(normalized);
     final repo = await ref.read(scheduleRepositoryProvider.future);
@@ -819,8 +820,9 @@ class _SingleDayTimelineView extends StatelessWidget {
 
         final placed = item as PlacedScheduleSlot;
         final baseColor = parseHexColor(placed.subject.colorHex);
-        final startStr =
-            TimeUtils.formatMinutesToTime(placed.slot.startMinutes);
+        final startStr = TimeUtils.formatMinutesToTime(
+          placed.slot.startMinutes,
+        );
         final endStr = TimeUtils.formatMinutesToTime(placed.slot.endMinutes);
 
         return InkWell(
@@ -935,7 +937,7 @@ class _MobileDayPagerState extends State<_MobileDayPager> {
     if (widget.activeDays.isEmpty || !_pageController.hasClients) return;
 
     final targetIdx = _indexForDay(widget.selectedDay);
-    if (oldWidget.activeDays.length != widget.activeDays.length) {
+    if (!listEquals(oldWidget.activeDays, widget.activeDays)) {
       _animationToken++;
       _programmaticScroll = false;
       _pageController.jumpToPage(targetIdx);
@@ -953,10 +955,10 @@ class _MobileDayPagerState extends State<_MobileDayPager> {
             curve: Curves.easeOutCubic,
           )
           .whenComplete(() {
-        if (mounted && token == _animationToken) {
-          _programmaticScroll = false;
-        }
-      });
+            if (mounted && token == _animationToken) {
+              _programmaticScroll = false;
+            }
+          });
     }
   }
 
@@ -1026,12 +1028,13 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
     final weekdayIdx = DateTime.now().weekday - 1;
     final todayDay =
         (weekdayIdx >= 0 && weekdayIdx < AppConstants.allDays.length)
-            ? AppConstants.allDays[weekdayIdx]
-            : null;
+        ? AppConstants.allDays[weekdayIdx]
+        : null;
 
     final totalHours = (endHour - startHour) + 1;
     // Calibracion: el 100% mostrado reproduce el 90% visual anterior.
-    final calibratedZoom = widget.zoom * AppConstants.scheduleZoomVisualBaseline;
+    final calibratedZoom =
+        widget.zoom * AppConstants.scheduleZoomVisualBaseline;
     final hourHeight = 64.0 * calibratedZoom;
     final timeColWidth = 64.0 * calibratedZoom.clamp(0.76, 1.2);
     const headerHeight = 42.0;
@@ -1046,8 +1049,9 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
         final computedDayWidth = activeDays.isEmpty
             ? minDayWidth
             : (availableForDays / activeDays.length);
-        final dayWidth =
-            computedDayWidth > minDayWidth ? computedDayWidth : minDayWidth;
+        final dayWidth = computedDayWidth > minDayWidth
+            ? computedDayWidth
+            : minDayWidth;
         final totalGridWidth = timeColWidth + dayWidth * activeDays.length;
         final bodyHeight = totalHours * hourHeight;
 
@@ -1094,11 +1098,14 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
                               width: dayWidth,
                               decoration: BoxDecoration(
                                 color: isHovered
-                                    ? palette.accentPrimary.withValues(alpha: 0.12)
+                                    ? palette.accentPrimary.withValues(
+                                        alpha: 0.12,
+                                      )
                                     : (isToday
-                                        ? palette.accentPrimary
-                                            .withValues(alpha: 0.07)
-                                        : null),
+                                          ? palette.accentPrimary.withValues(
+                                              alpha: 0.07,
+                                            )
+                                          : null),
                                 border: Border(
                                   left: BorderSide(
                                     color: palette.timetableHeaderBorder,
@@ -1157,8 +1164,9 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
                               child: RepaintBoundary(
                                 child: CustomPaint(
                                   painter: DotGridPainter(
-                                    dotColor: palette.borderLight
-                                        .withValues(alpha: 0.65),
+                                    dotColor: palette.borderLight.withValues(
+                                      alpha: 0.65,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1175,8 +1183,9 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
                                   border: Border(
                                     bottom: BorderSide(
                                       color: gridStyle == 'dots'
-                                          ? palette.borderColor
-                                              .withValues(alpha: 0.16)
+                                          ? palette.borderColor.withValues(
+                                              alpha: 0.16,
+                                            )
                                           : palette.borderColor,
                                     ),
                                   ),
@@ -1277,7 +1286,8 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
 
 List<({int startMin, int endMin})> _computeDayGapIntervals({
   required String day,
-  required List<({SubjectModel subject, SubjectGroupModel group})> selectedEntries,
+  required List<({SubjectModel subject, SubjectGroupModel group})>
+  selectedEntries,
   required int rangeStartMinutes,
   required int rangeEndMinutes,
 }) {
@@ -1316,7 +1326,7 @@ List<({int startMin, int endMin})> _computeDayGapIntervals({
   for (var i = 1; i < merged.length; i++) {
     final prevEnd = merged[i - 1].endMin;
     final nextStart = merged[i].startMin;
-    if (nextStart - prevEnd >= 30) {
+    if (nextStart > prevEnd) {
       gaps.add((startMin: prevEnd, endMin: nextStart));
     }
   }
@@ -1380,10 +1390,10 @@ class _DayColumnOverlay extends StatelessWidget {
     final Color? columnWash = isHovered
         ? palette.accentPrimary.withValues(alpha: palette.isDark ? 0.05 : 0.035)
         : (isToday
-            ? palette.accentPrimary.withValues(
-                alpha: palette.isDark ? 0.025 : 0.02,
-              )
-            : null);
+              ? palette.accentPrimary.withValues(
+                  alpha: palette.isDark ? 0.025 : 0.02,
+                )
+              : null);
 
     return ClipRect(
       child: Container(
@@ -1400,8 +1410,7 @@ class _DayColumnOverlay extends StatelessWidget {
         child: Stack(
           children: [
             for (final gap in gapIntervals) _buildGapHighlight(gap, palette),
-            for (final placed in placedSlots)
-              _buildPositionedBlock(placed),
+            for (final placed in placedSlots) _buildPositionedBlock(placed),
           ],
         ),
       ),
@@ -1533,10 +1542,9 @@ class _CreateDraftDialogState extends State<_CreateDraftDialog> {
             onSubmitted: (_) {
               final trimmed = _controller.text.trim();
               if (trimmed.isEmpty) return;
-              Navigator.of(context).pop((
-                name: trimmed,
-                copyCurrent: _copyCurrent,
-              ));
+              Navigator.of(
+                context,
+              ).pop((name: trimmed, copyCurrent: _copyCurrent));
             },
           ),
           const SizedBox(height: 12),
@@ -1555,10 +1563,9 @@ class _CreateDraftDialogState extends State<_CreateDraftDialog> {
         ),
         FilledButton(
           onPressed: () {
-            Navigator.of(context).pop((
-              name: _controller.text.trim(),
-              copyCurrent: _copyCurrent,
-            ));
+            Navigator.of(
+              context,
+            ).pop((name: _controller.text.trim(), copyCurrent: _copyCurrent));
           },
           child: const Text('Crear'),
         ),
@@ -1650,73 +1657,83 @@ class _DraftSelectorMenu extends StatelessWidget {
       ),
       constraints: const BoxConstraints(minWidth: 250, maxWidth: 320),
       itemBuilder: (menuCtx) {
-        return drafts.map((d) {
-          final isActive = d.id == activeDraft?.id;
-          final count = d.selectedGroupIds.length;
-          return PopupMenuItem<String>(
-            value: d.id,
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: isActive ? palette.accentLight : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: isActive
-                    ? Border.all(
-                        color: palette.accentPrimary.withValues(alpha: 0.35),
-                      )
-                    : null,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isActive
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 18,
-                    color: isActive ? palette.accentPrimary : palette.textDim,
+        return drafts
+            .map((d) {
+              final isActive = d.id == activeDraft?.id;
+              final count = d.selectedGroupIds.length;
+              return PopupMenuItem<String>(
+                value: d.id,
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      d.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight:
-                            isActive ? FontWeight.w700 : FontWeight.w500,
+                  decoration: BoxDecoration(
+                    color: isActive ? palette.accentLight : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: isActive
+                        ? Border.all(
+                            color: palette.accentPrimary.withValues(
+                              alpha: 0.35,
+                            ),
+                          )
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isActive
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 18,
                         color: isActive
                             ? palette.accentPrimary
-                            : palette.textMain,
+                            : palette.textDim,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: palette.bgSecondary,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$count ${count == 1 ? "gpo" : "gpos"}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: palette.textMuted,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          d.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: isActive
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: isActive
+                                ? palette.accentPrimary
+                                : palette.textMain,
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.bgSecondary,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$count ${count == 1 ? "gpo" : "gpos"}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          );
-        }).toList(growable: false);
+                ),
+              );
+            })
+            .toList(growable: false);
       },
       child: Container(
         width: 225,
@@ -1728,11 +1745,7 @@ class _DraftSelectorMenu extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
-              Icons.layers_outlined,
-              size: 16,
-              color: palette.accentPrimary,
-            ),
+            Icon(Icons.layers_outlined, size: 16, color: palette.accentPrimary),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
