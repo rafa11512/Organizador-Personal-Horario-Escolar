@@ -6,6 +6,9 @@
   </p>
 
   <p>
+    <a href="https://organizador-personal-horario-escola.vercel.app/">
+      <img src="https://img.shields.io/badge/Abrir_Web-Version_Funcional-8b5cf6?style=for-the-badge&logo=vercel&logoColor=white" alt="Abrir version web visitable funcional" />
+    </a>
     <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest">
       <img src="https://img.shields.io/badge/Releases-v2.0.0-0ea5e9?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases v2.0.0" />
     </a>
@@ -18,9 +21,11 @@
   </p>
 
   <p>
+    <a href="https://organizador-personal-horario-escola.vercel.app/">Version web visitable funcional (Vercel)</a>
+    ·
     <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest">Ver todas las descargas y hashes SHA-256</a>
     ·
-    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/tree/v1-web">Rama v1-web (version web estatica)</a>
+    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/tree/v1-web">Rama v1-web (codigo version web)</a>
   </p>
 </div>
 
@@ -107,6 +112,7 @@ La app movil reorganiza la navegacion en **3 pestanas limpias** (**Horario**, **
 
 | Plataforma | Archivo | Descarga directa | Notas |
 | :--- | :--- | :--- | :--- |
+| **Web (Navegador en linea)** | Version web visitable funcional (`v1-web`) | [Abrir en Vercel](https://organizador-personal-horario-escola.vercel.app/) | Funciona directo en el navegador guardando tus datos en `localStorage` |
 | **Android (7.0+ / minSdk 24)** | `OrganizadorHorario-v2.0.0-Android.apk` | [Descargar APK](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest/download/OrganizadorHorario-v2.0.0-Android.apk) | Habilita instalar apps de origen desconocido si Android lo solicita |
 | **Windows x64 (Portable)** | `OrganizadorHorario-v2.0.0-Win64-Portable.zip` | [Descargar ZIP Portable](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest/download/OrganizadorHorario-v2.0.0-Win64-Portable.zip) | Descomprime toda la carpeta y ejecuta `horario_escolar.exe` |
 | **Verificacion de integridad** | `SHA256SUMS.txt` | [Ver en Releases](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest) | Permite comprobar hashes SHA-256 locales |
