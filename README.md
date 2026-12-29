@@ -6,12 +6,19 @@
   </p>
 
   <p>
+    <a href="https://organizador-personal-horario-escola.vercel.app/">
+      <img src="https://img.shields.io/badge/Abrir_Web-Version_Funcional-8b5cf6?style=for-the-badge&logo=vercel&logoColor=white" alt="Abrir version web visitable funcional" />
+    </a>
     <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar">
       <img src="https://img.shields.io/badge/Repositorio_Principal-Windows_%26_Android-0ea5e9?style=for-the-badge&logo=github&logoColor=white" alt="Repositorio Principal" />
     </a>
     <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest">
       <img src="https://img.shields.io/badge/Releases_Nativos-EXE_%26_APK-3b82f6?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar Versiones Nativas" />
     </a>
+  </p>
+
+  <p>
+    Version web visitable funcional: <a href="https://organizador-personal-horario-escola.vercel.app/">https://organizador-personal-horario-escola.vercel.app/</a>
   </p>
 </div>
 
@@ -33,6 +40,8 @@ Esta rama adapta todas las herramientas de escritorio del proyecto **Organizador
 ---
 
 ## Despliegue y compilacion
+
+**Version web visitable funcional en linea:** [https://organizador-personal-horario-escola.vercel.app/](https://organizador-personal-horario-escola.vercel.app/)
 
 La carpeta `public/` contiene la compilacion estatica lista para **Vercel** (configurada en `vercel.json`) o cualquier hosting estatico.
 
