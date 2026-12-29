@@ -17,9 +17,23 @@ class ProfessorsScreen extends ConsumerStatefulWidget {
 
 class _ProfessorsScreenState extends ConsumerState<ProfessorsScreen> {
   String _query = '';
+  final FocusNode _searchFocusNode = FocusNode(
+    debugLabel: 'ProfessorsSearchFocus',
+  );
+
+  @override
+  void dispose() {
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(searchShortcutTriggerProvider, (prev, next) {
+      if (prev != next && mounted) {
+        _searchFocusNode.requestFocus();
+      }
+    });
     final palette = AppPalette.of(context);
     final viewMode = ref.watch(professorsViewModeProvider);
     final entries = <({SubjectModel subject, SubjectGroupModel group})>[];
@@ -48,9 +62,7 @@ class _ProfessorsScreenState extends ConsumerState<ProfessorsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           decoration: BoxDecoration(
             color: palette.bgPrimary,
-            border: Border(
-              bottom: BorderSide(color: palette.borderColor),
-            ),
+            border: Border(bottom: BorderSide(color: palette.borderColor)),
           ),
           child: Wrap(
             spacing: 12,
@@ -83,6 +95,7 @@ class _ProfessorsScreenState extends ConsumerState<ProfessorsScreen> {
                   SizedBox(
                     width: 260,
                     child: TextField(
+                      focusNode: _searchFocusNode,
                       decoration: const InputDecoration(
                         hintText: 'Buscar profesor, materia o etiqueta...',
                         prefixIcon: Icon(Icons.search, size: 19),
@@ -149,8 +162,8 @@ class _ProfessorsScreenState extends ConsumerState<ProfessorsScreen> {
                               final cardWidth = crossAxisCount == 1
                                   ? constraints.maxWidth
                                   : (constraints.maxWidth -
-                                          (spacing * (crossAxisCount - 1))) /
-                                      crossAxisCount;
+                                            (spacing * (crossAxisCount - 1))) /
+                                        crossAxisCount;
 
                               return Wrap(
                                 spacing: spacing,
@@ -255,9 +268,7 @@ class _ProfessorEvaluationDialogState
     _difficulty = _difficulties.contains(rawDiff)
         ? rawDiff
         : (rawDiff.isEmpty ? 'Sin definir' : 'Media');
-    _tagsController = TextEditingController(
-      text: widget.group.tags.join(', '),
-    );
+    _tagsController = TextEditingController(text: widget.group.tags.join(', '));
     _reviewController = TextEditingController(text: widget.group.review);
   }
 
@@ -303,8 +314,9 @@ class _ProfessorEvaluationDialogState
                       _rating >= star
                           ? Icons.star_rounded
                           : Icons.star_outline_rounded,
-                      color:
-                          _rating >= star ? palette.warning : palette.textDim,
+                      color: _rating >= star
+                          ? palette.warning
+                          : palette.textDim,
                       size: 26,
                     ),
                   ),
@@ -391,42 +403,45 @@ class _ProfessorsViewModeMenu extends StatelessWidget {
   final ProfessorsViewMode currentMode;
   final ValueChanged<ProfessorsViewMode> onSelected;
 
-  static const _options = <({
-    ProfessorsViewMode mode,
-    String label,
-    String shortLabel,
-    String subtitle,
-    IconData icon,
-  })>[
-    (
-      mode: ProfessorsViewMode.list,
-      label: 'Lista',
-      shortLabel: 'Lista',
-      subtitle: 'Filas estructuradas con detalle ordenado',
-      icon: Icons.view_list_rounded,
-    ),
-    (
-      mode: ProfessorsViewMode.gridLarge,
-      label: 'Cuadricula grande',
-      shortLabel: 'Grande',
-      subtitle: 'Tarjetas amplias con resena completa',
-      icon: Icons.grid_view_rounded,
-    ),
-    (
-      mode: ProfessorsViewMode.gridMedium,
-      label: 'Cuadricula mediana',
-      shortLabel: 'Mediana',
-      subtitle: 'Distribucion balanceada por columnas',
-      icon: Icons.view_module_rounded,
-    ),
-    (
-      mode: ProfessorsViewMode.gridSmall,
-      label: 'Cuadricula chica',
-      shortLabel: 'Chica',
-      subtitle: 'Vista compacta para ver mas profesores',
-      icon: Icons.apps_rounded,
-    ),
-  ];
+  static const _options =
+      <
+        ({
+          ProfessorsViewMode mode,
+          String label,
+          String shortLabel,
+          String subtitle,
+          IconData icon,
+        })
+      >[
+        (
+          mode: ProfessorsViewMode.list,
+          label: 'Lista',
+          shortLabel: 'Lista',
+          subtitle: 'Filas estructuradas con detalle ordenado',
+          icon: Icons.view_list_rounded,
+        ),
+        (
+          mode: ProfessorsViewMode.gridLarge,
+          label: 'Cuadricula grande',
+          shortLabel: 'Grande',
+          subtitle: 'Tarjetas amplias con resena completa',
+          icon: Icons.grid_view_rounded,
+        ),
+        (
+          mode: ProfessorsViewMode.gridMedium,
+          label: 'Cuadricula mediana',
+          shortLabel: 'Mediana',
+          subtitle: 'Distribucion balanceada por columnas',
+          icon: Icons.view_module_rounded,
+        ),
+        (
+          mode: ProfessorsViewMode.gridSmall,
+          label: 'Cuadricula chica',
+          shortLabel: 'Chica',
+          subtitle: 'Vista compacta para ver mas profesores',
+          icon: Icons.apps_rounded,
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -456,8 +471,10 @@ class _ProfessorsViewModeMenu extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               child: Container(
                 width: 248,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: opt.mode == currentMode
                       ? palette.accentLight
@@ -630,12 +647,14 @@ class _ProfessorListTile extends StatelessWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: _kFiveStarBorderColor
-                                  .withValues(alpha: 0.18),
+                              color: _kFiveStarBorderColor.withValues(
+                                alpha: 0.18,
+                              ),
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                color: _kFiveStarBorderColor
-                                    .withValues(alpha: 0.7),
+                                color: _kFiveStarBorderColor.withValues(
+                                  alpha: 0.7,
+                                ),
                               ),
                             ),
                             child: const Text(
@@ -793,8 +812,8 @@ class _StarRatingRow extends StatelessWidget {
             rating >= i
                 ? Icons.star_rounded
                 : (rating >= i - 0.5
-                    ? Icons.star_half_rounded
-                    : Icons.star_outline_rounded),
+                      ? Icons.star_half_rounded
+                      : Icons.star_outline_rounded),
             size: starSize,
             color: rating >= i - 0.5 ? palette.warning : palette.textDim,
           ),

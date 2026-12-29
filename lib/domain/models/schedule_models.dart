@@ -253,6 +253,7 @@ class AppSettingsModel {
     required this.activeDraftId,
     this.scheduleZoom = 1.0,
     this.fontSize = 14,
+    this.hasSeenOnboarding = false,
   });
 
   final String term;
@@ -264,6 +265,7 @@ class AppSettingsModel {
   final String? activeDraftId;
   final double scheduleZoom;
   final int fontSize;
+  final bool hasSeenOnboarding;
 
   AppSettingsModel copyWith({
     String? term,
@@ -275,6 +277,7 @@ class AppSettingsModel {
     String? activeDraftId,
     double? scheduleZoom,
     int? fontSize,
+    bool? hasSeenOnboarding,
   }) {
     return AppSettingsModel(
       term: term ?? this.term,
@@ -286,6 +289,7 @@ class AppSettingsModel {
       activeDraftId: activeDraftId ?? this.activeDraftId,
       scheduleZoom: scheduleZoom ?? this.scheduleZoom,
       fontSize: fontSize ?? this.fontSize,
+      hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
     );
   }
 
@@ -301,7 +305,8 @@ class AppSettingsModel {
         listEquals(other.activeDays, activeDays) &&
         other.activeDraftId == activeDraftId &&
         other.scheduleZoom == scheduleZoom &&
-        other.fontSize == fontSize;
+        other.fontSize == fontSize &&
+        other.hasSeenOnboarding == hasSeenOnboarding;
   }
 
   @override
@@ -315,6 +320,7 @@ class AppSettingsModel {
         activeDraftId,
         scheduleZoom,
         fontSize,
+        hasSeenOnboarding,
       );
 }
 

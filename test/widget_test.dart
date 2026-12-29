@@ -1,8 +1,9 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:horario_escolar/data/backup/backup_io_service.dart';
@@ -110,6 +111,7 @@ void main() {
   pumpTestApp(
     WidgetTester tester, {
     required Size surfaceSize,
+    bool showOnboarding = false,
     DatabaseLocationInfo locationInfo = const DatabaseLocationInfo(
       filePath: ':memory:',
       mode: DatabaseStorageMode.portableExecutableDir,
@@ -127,6 +129,9 @@ void main() {
     final repo = ScheduleRepository(db);
     final exportService = _FakeExportDeliveryService();
     await tester.runAsync(() => repo.ensureInitialized(seedJson: seedJson));
+    if (!showOnboarding) {
+      await tester.runAsync(() => repo.updateSettings(hasSeenOnboarding: true));
+    }
 
     await tester.pumpWidget(
       ProviderScope(
@@ -230,7 +235,7 @@ void main() {
       );
 
       // Ajustar zoom y comprobar persistencia en SQLite
-      await tester.tap(find.byTooltip('Alejar'));
+      await tester.tap(find.byTooltip('Alejar (Ctrl+-)'));
       await settleAsync(tester);
       expect(find.text('90%'), findsOneWidget);
       final afterZoomSnap = await tester.runAsync(env.repo.loadSnapshot);
@@ -405,22 +410,20 @@ void main() {
         findsOneWidget,
       );
 
-      // Cerrar ventana flotante de configuracion y abrir Acerca de como ventana flotante
-      await tester.tap(find.text('Cerrar'));
-      await settleAsync(tester);
-      expect(find.byType(AlertDialog), findsNothing);
-
-      await tester.tap(find.text('Acerca de'));
-      await settleAsync(tester);
-      expect(find.byType(AlertDialog), findsOneWidget);
+      // Validar bloque Acerca de integrado dentro de Configuracion y confirmar que no esta en el menu lateral
+      await tester.ensureVisible(find.text('Rafael Piedra S.'));
+      await tester.pumpAndSettle();
       expect(find.text('Rafael Piedra S.'), findsOneWidget);
       expect(
         find.byTooltip('Abrir perfil de GitHub (https://github.com/rafa11512)'),
         findsOneWidget,
       );
+
+      // Cerrar ventana flotante de configuracion y comprobar que el menu lateral no incluye Acerca de
       await tester.tap(find.text('Cerrar'));
       await settleAsync(tester);
       expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Acerca de'), findsNothing);
 
       await disposeTestApp(tester, env.db);
     },
@@ -682,10 +685,27 @@ void main() {
           .firstWhere((g) => g.id == topGroupId);
       expect(afterEval.professorDifficulty, '');
 
-      await tester.tap(find.text('Ajustes'));
+      // Movil usa solo 3 botones en barra inferior y Configuracion en la cabecera superior (con Acerca de adentro)
+      expect(find.text('Ajustes'), findsNothing);
+      expect(find.text('Acerca'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byType(NavigationDestination),
+        ),
+        findsNWidgets(3),
+      );
+      await tester.tap(find.byTooltip('Configuracion'));
       await settleAsync(tester);
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.text('Tema Visual Completo'), findsOneWidget);
+      await tester.ensureVisible(find.text('Rafael Piedra S.'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rafael Piedra S.'), findsOneWidget);
+      expect(
+        find.byTooltip('Abrir perfil de GitHub (https://github.com/rafa11512)'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Cerrar'));
       await tester.pumpAndSettle();
 
@@ -823,6 +843,184 @@ void main() {
         findsOneWidget,
       );
       await disposeTestApp(tester, mobileEnv.db);
+    },
+  );
+
+  testWidgets(
+    'Nuevas funciones Android y Escritorio: gestos moviles, atajos, vista fantasma, Undo y Limpiar todo',
+    (WidgetTester tester) async {
+      // 1. Android: pulsar largo en tarjeta para cambiar grupo y pellizco en vista Semana
+      final mobileEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(390, 844),
+      );
+      await tester.longPress(find.text('Calculo Vectorial').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Cambiar de grupo'), findsOneWidget);
+      await tester.tap(find.text('Cambiar de grupo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Grupo B'));
+      await settleAsync(tester);
+
+      await tester.tap(find.text('Semana'));
+      await settleAsync(tester);
+      expect(find.text('100%'), findsOneWidget);
+
+      final gridCenter = tester.getCenter(find.text('Hora'));
+      final p1 = TestPointer(1, PointerDeviceKind.touch);
+      final p2 = TestPointer(2, PointerDeviceKind.touch);
+      await tester.sendEventToBinding(
+        p1.down(gridCenter + const Offset(40, 120)),
+      );
+      await tester.sendEventToBinding(
+        p2.down(gridCenter + const Offset(100, 120)),
+      );
+      await tester.pump();
+      await tester.sendEventToBinding(
+        p1.move(gridCenter + const Offset(10, 120)),
+      );
+      await tester.sendEventToBinding(
+        p2.move(gridCenter + const Offset(170, 120)),
+      );
+      await tester.pump();
+      await tester.sendEventToBinding(p1.up());
+      await tester.sendEventToBinding(p2.up());
+      await settleAsync(tester);
+      expect(find.text('100%'), findsNothing);
+      await disposeTestApp(tester, mobileEnv.db);
+
+      // 2. Escritorio: vista fantasma al pasar el mouse, atajos de teclado, Undo y Limpiar todo
+      final desktopEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(1280, 800),
+      );
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      final grpBText = find.textContaining('Grupo B - Prof. Carmen Vega');
+      await tester.ensureVisible(grpBText);
+      await tester.pumpAndSettle();
+      await mouse.moveTo(tester.getCenter(grpBText));
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith(
+                'ghost_preview_grp-calc-b_',
+              ),
+        ),
+        findsWidgets,
+      );
+      await mouse.moveTo(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      // Atajo Ctrl+3 -> Gestor de Materias, eliminar una materia y usar Deshacer
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settleAsync(tester);
+      expect(find.text('Nueva Materia'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Eliminar materia').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Eliminar'));
+      await settleAsync(tester);
+      expect(find.text('Deshacer'), findsOneWidget);
+      await tester.tap(find.text('Deshacer'));
+      await settleAsync(tester);
+      expect(find.text('Calculo Vectorial'), findsOneWidget);
+
+      // Atajo Ctrl+1 -> Horario Semanal y Respaldo -> Limpiar todo + Ctrl+Z
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settleAsync(tester);
+      expect(find.text('Mi Horario'), findsOneWidget);
+
+      await tester.tap(find.text('Respaldo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Limpiar todo (En blanco)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Limpiar todo'));
+      await settleAsync(tester);
+      final clearedSnap = await tester.runAsync(desktopEnv.repo.loadSnapshot);
+      expect(clearedSnap!.subjects, isEmpty);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await settleAsync(tester);
+      final restoredSnap = await tester.runAsync(desktopEnv.repo.loadSnapshot);
+      expect(restoredSnap!.subjects, isNotEmpty);
+
+      await disposeTestApp(tester, desktopEnv.db);
+    },
+  );
+
+  testWidgets(
+    'comparador lado a lado muestra metricas, diferencias y guia interactiva de 3 pantallas',
+    (WidgetTester tester) async {
+      // 1. Primera ejecucion: muestra la guia de 3 pantallas tras la intro y guarda hasSeenOnboarding
+      final firstRunEnv = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(1280, 820),
+        showOnboarding: true,
+      );
+
+      expect(find.text('Guia rapida (1/3)'), findsOneWidget);
+      expect(
+        find.text('Arma tu horario perfecto en segundos'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guia rapida (2/3)'), findsOneWidget);
+      expect(
+        find.text('Disenada para tu PC y tu telefono'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guia rapida (3/3)'), findsOneWidget);
+
+      await tester.tap(find.text('Comenzar'));
+      await settleAsync(tester);
+
+      final seenSnap = await tester.runAsync(firstRunEnv.repo.loadSnapshot);
+      expect(seenSnap!.settings.hasSeenOnboarding, isTrue);
+      expect(find.text('Mi Horario'), findsOneWidget);
+
+      // 2. Comparador de borradores lado a lado en escritorio
+      await tester.tap(find.text('Comparar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Comparador de Borradores'), findsOneWidget);
+      expect(find.text('Comparativa rapida'), findsOneWidget);
+      expect(find.textContaining('Diferencias de grupos'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+
+      // 3. Reabrir guia de uso desde Configuracion
+      await tester.tap(find.text('Configuracion'));
+      await tester.pumpAndSettle();
+
+      final guideBtn = find.text('Ver guia de uso');
+      await tester.ensureVisible(guideBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(guideBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Guia rapida (1/3)'), findsOneWidget);
+      await tester.tap(find.text('Saltar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guia rapida (1/3)'), findsNothing);
+
+      await disposeTestApp(tester, firstRunEnv.db);
     },
   );
 }

@@ -148,5 +148,57 @@ void main() {
       // grp-2-clash tiene rating 0.0 y no debe bajar el promedio de los calificados.
       expect(metrics.averageProfessorRating, 4.0);
     });
+
+    test('calcula rango horario, metricas por borrador y diferencias de grupos', () {
+      const draftA = DraftModel(
+        id: 'draft-1',
+        name: 'Opcion A',
+        sortOrder: 0,
+        selectedGroupIds: ['grp-1', 'grp-2'],
+      );
+      const draftB = DraftModel(
+        id: 'draft-2',
+        name: 'Opcion B',
+        sortOrder: 1,
+        selectedGroupIds: ['grp-1', 'grp-2-clash'],
+      );
+      const snapshot = ScheduleSnapshot(
+        settings: settings,
+        subjects: [subjectA, subjectB],
+        drafts: [draftA, draftB],
+      );
+
+      final metricsA = ScheduleCalculator.calculateMetricsForDraft(
+        snapshot,
+        draftA,
+      );
+      final metricsB = ScheduleCalculator.calculateMetricsForDraft(
+        snapshot,
+        draftB,
+      );
+
+      expect(metricsA.hasCollisions, isFalse);
+      expect(metricsB.hasCollisions, isTrue);
+
+      final rangeA = ScheduleCalculator.getTimeRange(
+        ScheduleCalculator.getSelectedGroupsForIds(
+          snapshot,
+          draftA.selectedGroupIds,
+        ),
+        settings.activeDays,
+      );
+      expect(rangeA.earliestStartMinutes, 480); // 08:00
+      expect(rangeA.latestEndMinutes, 840); // 14:00
+
+      final diffs = ScheduleCalculator.diffDraftGroups(
+        snapshot: snapshot,
+        leftDraft: draftA,
+        rightDraft: draftB,
+      );
+      expect(diffs, hasLength(1));
+      expect(diffs.first.subject.id, 'sub-2');
+      expect(diffs.first.leftGroup?.id, 'grp-2');
+      expect(diffs.first.rightGroup?.id, 'grp-2-clash');
+    });
   });
 }

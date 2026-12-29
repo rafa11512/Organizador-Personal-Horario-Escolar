@@ -274,5 +274,40 @@ void main() {
       final snap = await repo.loadSnapshot();
       expect(snap.selectedGroupIds, ['grp-calc-a']);
     });
+
+    test('persiste hasSeenOnboarding en updateSettings y resetToSeed', () async {
+      await repo.ensureInitialized(seedJson: seedJson);
+
+      var snap = await repo.loadSnapshot();
+      expect(snap.settings.hasSeenOnboarding, isFalse);
+
+      await repo.updateSettings(hasSeenOnboarding: true);
+      snap = await repo.loadSnapshot();
+      expect(snap.settings.hasSeenOnboarding, isTrue);
+
+      // Restablecer datos de ejemplo conserva hasSeenOnboarding = true
+      await repo.resetToSeed(seedJson);
+      snap = await repo.loadSnapshot();
+      expect(snap.settings.hasSeenOnboarding, isTrue);
+    });
+
+    test('clearAllData limpia materias y borradores conservando ajustes visuales', () async {
+      await repo.ensureInitialized(seedJson: seedJson);
+      await repo.updateSettings(
+        theme: 'light',
+        fontSize: 16,
+        hasSeenOnboarding: true,
+      );
+
+      await repo.clearAllData();
+      final snap = await repo.loadSnapshot();
+      expect(snap.subjects, isEmpty);
+      expect(snap.drafts, hasLength(1));
+      expect(snap.drafts.first.name, 'Opcion A');
+      expect(snap.drafts.first.selectedGroupIds, isEmpty);
+      expect(snap.settings.theme, 'light');
+      expect(snap.settings.fontSize, 16);
+      expect(snap.settings.hasSeenOnboarding, isTrue);
+    });
   });
 }

@@ -4,6 +4,7 @@ import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/core/utils/time_utils.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/domain/services/schedule_calculator.dart';
+import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 
 /// Menu lateral o inferior en forma de arbol para activar/desactivar grupos
@@ -29,16 +30,52 @@ class MateriasGruposPanel extends ConsumerStatefulWidget {
 
 class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
   final Set<String> _collapsedSubjectIds = <String>{};
+  final TextEditingController _searchCtrl = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode(debugLabel: 'PanelSearchFocus');
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
 
   Future<void> _toggleGroup(String groupId) async {
+    if (ref.read(hoveredPreviewGroupIdProvider) == groupId) {
+      ref.read(hoveredPreviewGroupIdProvider.notifier).setGroupId(null);
+    }
     final repo = await ref.read(scheduleRepositoryProvider.future);
     await repo.toggleGroupInActiveDraft(groupId);
   }
 
+  void _setHoverPreview(String? groupId) {
+    if (widget.isBottomSheet) return;
+    ref.read(hoveredPreviewGroupIdProvider.notifier).setGroupId(groupId);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!widget.isBottomSheet) {
+      ref.listen<int>(searchShortcutTriggerProvider, (prev, next) {
+        if (prev != next &&
+            mounted &&
+            ref.read(currentSectionProvider) == AppSection.schedule) {
+          _searchFocusNode.requestFocus();
+        }
+      });
+    }
     final palette = AppPalette.of(context);
     final selectedSet = widget.snapshot.selectedGroupIds.toSet();
+    final q = _query.trim().toLowerCase();
+    final filteredSubjects = widget.snapshot.subjects
+        .where((s) {
+          if (q.isEmpty) return true;
+          return s.name.toLowerCase().contains(q) ||
+              s.code.toLowerCase().contains(q) ||
+              s.groups.any((g) => g.professor.toLowerCase().contains(q));
+        })
+        .toList(growable: false);
 
     return Container(
       clipBehavior: widget.isBottomSheet ? Clip.none : Clip.antiAlias,
@@ -64,9 +101,7 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: palette.sidebarBorder),
-              ),
+              border: Border(bottom: BorderSide(color: palette.sidebarBorder)),
             ),
             child: Row(
               children: [
@@ -100,13 +135,44 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
           ),
           if (widget.liveMetrics != null)
             _SheetLiveMetricsBar(metrics: widget.liveMetrics!),
+          if (widget.snapshot.subjects.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+              child: TextField(
+                controller: _searchCtrl,
+                focusNode: _searchFocusNode,
+                decoration: InputDecoration(
+                  hintText: 'Buscar materia o profesor...',
+                  prefixIcon: const Icon(Icons.search, size: 17),
+                  suffixIcon: _query.isNotEmpty
+                      ? IconButton(
+                          tooltip: 'Limpiar busqueda',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _query = '');
+                          },
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                ),
+                onChanged: (val) => setState(() => _query = val),
+              ),
+            ),
           Expanded(
-            child: widget.snapshot.subjects.isEmpty
+            child: filteredSubjects.isEmpty
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Text(
-                        'Aun no hay materias registradas. Agrega una en el Gestor de Materias.',
+                        widget.snapshot.subjects.isEmpty
+                            ? 'Aun no hay materias registradas. Agrega una en el Gestor de Materias.'
+                            : 'No hay materias que coincidan con tu busqueda.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: palette.textMuted),
                       ),
@@ -114,12 +180,13 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.all(10),
-                    itemCount: widget.snapshot.subjects.length,
+                    itemCount: filteredSubjects.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (context, index) {
-                      final subject = widget.snapshot.subjects[index];
-                      final isCollapsed =
-                          _collapsedSubjectIds.contains(subject.id);
+                      final subject = filteredSubjects[index];
+                      final isCollapsed = _collapsedSubjectIds.contains(
+                        subject.id,
+                      );
                       final subjectColor = parseHexColor(subject.colorHex);
                       final activeCount = subject.groups
                           .where((g) => selectedSet.contains(g.id))
@@ -192,8 +259,9 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                                       ),
                                       AnimatedRotation(
                                         turns: isCollapsed ? 0.5 : 0.0,
-                                        duration:
-                                            const Duration(milliseconds: 180),
+                                        duration: const Duration(
+                                          milliseconds: 180,
+                                        ),
                                         curve: Curves.easeOutCubic,
                                         child: Icon(
                                           Icons.keyboard_arrow_up,
@@ -222,11 +290,30 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                                         for (final group in subject.groups)
                                           _GroupSwitchTile(
                                             group: group,
-                                            isSelected:
-                                                selectedSet.contains(group.id),
+                                            isSelected: selectedSet.contains(
+                                              group.id,
+                                            ),
                                             accentColor: subjectColor,
                                             onChanged: (_) =>
                                                 _toggleGroup(group.id),
+                                            onHoverChanged: widget.isBottomSheet
+                                                ? null
+                                                : (hovering) {
+                                                    if (hovering &&
+                                                        !selectedSet.contains(
+                                                          group.id,
+                                                        )) {
+                                                      _setHoverPreview(
+                                                        group.id,
+                                                      );
+                                                    } else if (!hovering &&
+                                                        ref.read(
+                                                              hoveredPreviewGroupIdProvider,
+                                                            ) ==
+                                                            group.id) {
+                                                      _setHoverPreview(null);
+                                                    }
+                                                  },
                                           ),
                                       ],
                                     )
@@ -250,12 +337,14 @@ class _GroupSwitchTile extends StatelessWidget {
     required this.isSelected,
     required this.accentColor,
     required this.onChanged,
+    this.onHoverChanged,
   });
 
   final SubjectGroupModel group;
   final bool isSelected;
   final Color accentColor;
   final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onHoverChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -263,13 +352,13 @@ class _GroupSwitchTile extends StatelessWidget {
     final summary = group.schedule.isEmpty
         ? 'Sin horario'
         : group.schedule
-            .map(
-              (s) =>
-                  '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
-            )
-            .join(', ');
+              .map(
+                (s) =>
+                    '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
+              )
+              .join(', ');
 
-    return InkWell(
+    final tile = InkWell(
       onTap: () => onChanged(!isSelected),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -293,8 +382,9 @@ class _GroupSwitchTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       color: palette.textMain,
                     ),
                   ),
@@ -310,6 +400,14 @@ class _GroupSwitchTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    if (onHoverChanged == null) return tile;
+
+    return MouseRegion(
+      onEnter: (_) => onHoverChanged!(true),
+      onExit: (_) => onHoverChanged!(false),
+      child: tile,
     );
   }
 }
@@ -392,7 +490,9 @@ class _SheetLiveMetricsBar extends StatelessWidget {
                       ? Icons.warning_amber_rounded
                       : Icons.check_circle_outline,
                   size: 13,
-                  color: metrics.hasCollisions ? palette.danger : palette.success,
+                  color: metrics.hasCollisions
+                      ? palette.danger
+                      : palette.success,
                 ),
                 const SizedBox(width: 4),
                 Text(
@@ -400,8 +500,9 @@ class _SheetLiveMetricsBar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color:
-                        metrics.hasCollisions ? palette.danger : palette.success,
+                    color: metrics.hasCollisions
+                        ? palette.danger
+                        : palette.success,
                   ),
                 ),
               ],

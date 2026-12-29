@@ -1,26 +1,26 @@
 <div align="center">
-  <img src="assets/branding/app_icon_512.png" alt="Icono de Organizador de Horario Escolar" width="88" />
+  <img src="assets/branding/app_icon_512.png" alt="Icono de Organizador de Horario Escolar" width="92" />
   <h1>Organizador de Horario Escolar (v2.0)</h1>
   <p>
-    Aplicacion multiplataforma para planificar, comparar y optimizar horarios academicos de forma visual antes y durante la inscripcion escolar.
+    Aplicacion multiplataforma local-first para disenar, comparar y optimizar horarios academicos antes y durante la inscripcion escolar en Windows y Android.
   </p>
 
   <p>
-    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest">
+    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest">
       <img src="https://img.shields.io/badge/Releases-v2.0.0-0ea5e9?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases v2.0.0" />
     </a>
-    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest/download/OrganizadorHorario-v2.0.0-Android.apk">
+    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest/download/OrganizadorHorario-v2.0.0-Android.apk">
       <img src="https://img.shields.io/badge/Descargar_APK-Android_7%2B-10b981?style=for-the-badge&logo=android&logoColor=white" alt="Descargar APK para Android" />
     </a>
-    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest/download/OrganizadorHorario-v2.0.0-Win64-Portable.zip">
+    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest/download/OrganizadorHorario-v2.0.0-Win64-Portable.zip">
       <img src="https://img.shields.io/badge/Descargar_Portable-Windows_x64-3b82f6?style=for-the-badge&logo=windows&logoColor=white" alt="Descargar Portable para Windows" />
     </a>
   </p>
 
   <p>
-    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest">Ver todas las descargas y hashes SHA-256</a>
+    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest">Ver todas las descargas y hashes SHA-256</a>
     ·
-    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/tree/v1-web">Rama v1-web (version web estatica)</a>
+    <a href="https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/tree/v1-web">Rama v1-web (version web estatica)</a>
   </p>
 </div>
 
@@ -28,75 +28,76 @@
 
 ## Que es y para que sirve?
 
-Armar un horario escolar implica revisar listas de materias, comparar grupos y docentes, evitar cruces de horarios y reducir huecos innecesarios entre clases. Hacerlo en hojas de calculo vuelve lento detectar empalmes y comparar distintas alternativas.
+Planear un semestre implica revisar ofertas de grupos, evaluar profesores, evitar cruces entre materias y reducir horas muertas. Hacerlo manualmente en hojas de calculo vuelve lento probar distintas combinaciones.
 
-**Organizador de Horario Escolar** (`HorarioEscolar.app`) ofrece un entorno visual local-first donde registras tus materias, grupos, aulas y docentes una sola vez, y activas o desactivas opciones con un toque para comparar propuestas en tiempo real, tanto en computadora Windows como en telefono o tableta Android.
-
----
-
-## Capturas reales de la aplicacion
-
-### Escritorio (Windows) — Deteccion visual de empalmes y multiples materias
-Cuando dos grupos seleccionados se cruzan en el mismo dia y rango horario, la cuadricula divide las columnas en paralelo, marca el borde de alerta y actualiza el indicador **Con empalmes** en el resumen lateral.
-
-![Escritorio con varias materias y empalme detectado](docs/screenshots/desktop_horario_empalmes.png)
+**Organizador de Horario Escolar** (`HorarioEscolar.app`) centraliza tus materias, grupos, aulas, docentes y borradores (`Opcion A`, `Opcion B`, etc.) en una base SQLite local. Al activar o alternar cualquier grupo ves el impacto al instante: colisiones en paralelo, horas libres resaltadas, promedio docente, creditos totales y comparativa directa entre propuestas, todo offline en **Windows** y **Android**.
 
 ---
 
-### Escritorio (Windows) — Propuesta limpia en tema Claro
-Al elegir otra combinacion o cambiar de borrador, los colores por materia facilitan identificar bloques libres, aulas y carga total **Sin empalmes**.
+## Recorrido visual de la aplicacion
 
-![Escritorio con horario definitivo sin empalmes en tema claro](docs/screenshots/desktop_horario_claro.png)
+### 1. Guia interactiva inicial y tema Claro en escritorio
+Al abrir la aplicacion por primera vez (o al pulsar **Ver guia de uso** en Configuracion), una guia interactiva de 3 pantallas resume el flujo clave. En la vista principal de escritorio, la interfaz se distribuye en barra lateral plegable, cuadricula semanal con zoom persistente y arbol de grupos con vista previa fantasma al pasar el raton.
 
----
+<p align="center">
+  <img src="docs/screenshots/desktop_horario_claro.png" alt="Escritorio con horario limpio en tema claro" width="100%" />
+</p>
 
-### Configuracion flotante, Gestor de Materias y Ranking de Profesores
-El boton **Configuracion** abre una ventana flotante sobre la vista actual para ajustar periodo, dias visibles, rango de horas, 7 temas completos, tamano numerico de letra (`11` a `18`), 4 estilos de cuadricula con vista previa en vivo (`Estandar` por defecto) y respaldos. **Acerca de** tambien se abre como ventana flotante con acceso al repositorio.
-
-| Ventana flotante de Configuracion | Gestor de Materias (encabezado fijo) |
+| Guia interactiva al primer inicio (3 pasos) | Comparador de borradores lado a lado |
 | :---: | :---: |
-| ![Ventana flotante de configuracion](docs/screenshots/desktop_configuracion_modal.png) | ![Gestor de materias y grupos](docs/screenshots/desktop_gestor_materias.png) |
+| <img src="docs/screenshots/desktop_guia_inicio.png" alt="Guia interactiva inicial" width="100%" /> | <img src="docs/screenshots/desktop_comparador_borradores.png" alt="Comparador de borradores lado a lado" width="100%" /> |
 
-Desde **Ranking de Profesores** puedes alternar entre **Lista** estructurada o cuadricula (**Grande**, **Mediana**, **Chica**), destacando con borde dorado a los docentes calificados con **5.0 estrellas**.
+### 2. Comparacion de borradores y deteccion de empalmes
+Cuando dos grupos se cruzan en el mismo dia y rango horario, la grilla divide los bloques en columnas paralelas con borde de alerta. Con **Comparar**, visualizas frente a frente dos propuestas (`Opcion A` vs `Opcion B`) con horas muertas, horario de entrada/salida, promedio de profesores, diferencias exactas por materia y activacion con un clic.
 
-![Ranking de profesores en vista lista con docentes de 5 estrellas destacados](docs/screenshots/desktop_ranking_profesores.png)
+<p align="center">
+  <img src="docs/screenshots/desktop_horario_empalmes.png" alt="Deteccion visual de empalmes en modo oscuro" width="100%" />
+</p>
 
----
+### 3. Gestor de Materias, Ranking de Profesores y Configuracion
+- **Gestor de Materias:** encabezado fijo superior durante el desplazamiento, indicador lateral de color por materia y CRUD completo en cascada.
+- **Ranking de Profesores:** alterna entre **Lista** o cuadricula (**Grande**, **Mediana**, **Chica**), destacando con borde dorado a los docentes con **5.0 estrellas**.
+- **Configuracion:** ventana flotante con periodo, dias activos, rango horario, 7 temas visuales, tamano numerico de letra (`11` a `18`), 4 estilos de cuadricula con vista previa en vivo, acceso a la guia de uso, estado de base SQLite local y **Acerca de**.
 
-### Version movil y tableta (Android)
-La interfaz se adapta automaticamente con barra de navegacion inferior, interruptor entre **Vista por Dia** (tarjetas detalladas con alerta de empalmes) y **Vista Semanal**, ademas de selector deslizable de grupos.
-
-| Vista diaria movil | Cuadricula semanal movil |
+| Gestor de Materias | Ranking de Profesores |
 | :---: | :---: |
-| <img src="docs/screenshots/mobile_horario_dia.png" alt="Vista diaria en Android" width="290" /> | <img src="docs/screenshots/mobile_horario_semana.png" alt="Vista semanal en Android" width="290" /> |
+| <img src="docs/screenshots/desktop_gestor_materias.png" alt="Gestor de materias con barra de color lateral" width="100%" /> | <img src="docs/screenshots/desktop_ranking_profesores.png" alt="Ranking de profesores" width="100%" /> |
+
+<p align="center">
+  <img src="docs/screenshots/desktop_configuracion_modal.png" alt="Ventana flotante de configuracion" width="82%" />
+</p>
+
+### 4. Experiencia movil en Android y Widget de inicio
+La app movil reorganiza la navegacion en **3 pestanas limpias** (**Horario**, **Profes**, **Materias**), mueve **Configuracion** y **Acerca de** al encabezado superior e incorpora **gestos nativos**: pellizco para hacer zoom en la vista semanal, pulsacion larga en vista diaria para acciones rapidas y un **Widget nativo de Android** sincronizado automaticamente con tu borrador activo.
+
+| Vista diaria con tarjetas y acciones | Vista semanal con zoom por pellizco |
+| :---: | :---: |
+| <img src="docs/screenshots/mobile_horario_dia.png" alt="Vista diaria en Android" width="320" /> | <img src="docs/screenshots/mobile_horario_semana.png" alt="Vista semanal en Android" width="320" /> |
 
 ---
 
-## Publico objetivo
+## Funcionalidades destacadas (v2.0)
 
-- **Estudiantes universitarios:** quienes eligen materias por creditos, arman su carga academica semestral y comparan multiples escenarios de reinscripcion.
-- **Estudiantes de bachillerato o posgrado:** con bloques optativos, laboratorios o turnos mixtos.
-- **Cualquier estudiante** que busque evaluar profesores, evitar cruces y exportar su horario definitivo en imagen HD o PDF sin depender de internet.
+### Planificacion y comparacion
+- **Comparador lado a lado de borradores (PC / Tableta):** contrasta horas muertas, ventana de entrada/salida, promedio docente, carga total y grupos distintos con activacion directa.
+- **Resaltado de horas muertas:** al pulsar **Horas muertas** en el resumen, la grilla destaca los huecos libres entre clases del dia.
+- **Deteccion visual de empalmes:** columnas paralelas automaticas, indicador en barra lateral y alerta en tarjetas moviles.
+- **Vista previa fantasma al pasar el raton (Windows):** posiciona el puntero sobre un grupo en *Materias y Grupos* para previsualizar sus bloques en la grilla sin activarlo.
 
----
+### Flujo agil, seguridad y recuperacion
+- **Deshacer (`Undo`) inmediato:** tras eliminar una materia, grupo o borrador, recargar respaldo o limpiar todo, una notificacion ofrece **Deshacer** para restaurar el estado exacto.
+- **Limpiar todo (Empezar en blanco):** vacia las materias de ejemplo conservando tema, idioma visual y preferencias para capturar tu semestre real desde cero.
+- **Guia rapida de 3 pantallas:** se muestra al primer arranque justo despues de la animacion inicial (`<= 3.5 s`) y puede reabrirse desde *Configuracion*.
 
-## Funcionalidades principales (v2.0)
+### Experiencia nativa en Windows y Android
+- **Atajos de teclado en Windows:** `Ctrl+1/2/3` cambia de vista, `Ctrl+P` abre vista previa PDF, `Ctrl+S` guarda respaldo JSON, `Ctrl+Z` deshace la ultima accion, `Ctrl++` / `Ctrl+-` / `Ctrl+0` ajusta zoom y `Ctrl+F` enfoca el buscador.
+- **Ventana persistente en Windows:** recuerda posicion, tamano y estado maximizado entre sesiones con tamano minimo seguro.
+- **Widget nativo en Android (`Horario Escolar`):** muestra las clases de hoy desde la pantalla de inicio, distingue empalmes, permite navegar entre dias y abrir la app al instante.
 
-### Planificacion y control visual
-- **Interfaz responsiva multiplataforma:** barra lateral izquierda plegable (modo completo o compacto solo con iconos y tarjeta flotante de `Resumen de Carga`), arbol de grupos en escritorio; `NavigationRail` en tableta; barra inferior, vista diaria o semanal y panel deslizable en Android.
-- **Deteccion automatica de empalmes:** identifica colisiones entre horarios seleccionados y divide visualmente los bloques superpuestos en columnas paralelas.
-- **Metricas en tiempo real y zoom persistente:** materias activas, horas por semana, creditos totales, promedio de profesores, horas muertas, estado de empalmes y nivel de zoom calibrado guardado en la base de datos.
-
-### Gestion academica y comparacion
-- **Gestor de Materias y Grupos:** barra superior estatica al desplazarse, alta, edicion y borrado en cascada de materias (codigo, paleta de 30 colores, creditos, horas/semana) y grupos (clave, aula, docente y multiples bloques horarios).
-- **Ranking de Profesores:** selector de vista (**Lista**, **Cuadricula grande**, **Cuadricula mediana**, **Cuadricula chica**), resaltado dorado para docentes de 5.0 estrellas, evaluacion de dificultad, etiquetas y resenas.
-- **Gestor de Borradores:** selector en lista estructurada, creacion (con o sin copia de seleccion), renombrado, cambio rapido y eliminacion protegida.
-
-### Personalizacion, respaldos y exportacion nativa
-- **Temas, tipografia y estilos de cuadricula:** alternancia rapida Oscuro/Claro en cabecera, 7 temas completos en Configuracion (`Oscuro`, `Claro`, `Cyberpunk`, `Dracula`, `Pastel`, `Nordic`, `Retro Sepia`), selector numerico de tamano de letra para la vista principal (`11` a `18`, normal `14`) y 4 estilos de cuadricula (`Estandar` por defecto, `Glassmorphism`, `Redondeado`, `Puntos Minimalistas`) con recuadro de vista previa.
-- **Base de datos SQLite local (`Drift`):** guardado automatico en `horario.db`. En Windows portable intenta guardar junto al `.exe` y usa `%APPDATA%` como respaldo automatico si la carpeta es de solo lectura.
-- **Vista previa flotante de exportacion PNG HD y PDF:** previsualizacion interactiva antes de guardar imagen PNG o documento PDF (1 hoja y catalogo de materias), impresion directa y notificacion verde de confirmacion al guardar.
-- **Copias de seguridad JSON:** exportacion e importacion compatible con respaldos de la version web `v1` (incluyendo limpieza de BOM UTF-8).
+### Personalizacion y exportacion
+- **7 temas completos y 4 estilos de cuadricula:** alternancia rapida Claro/Oscuro en cabecera y ajuste fino en Configuracion (`Estandar`, `Glassmorphism`, `Redondeado`, `Puntos Minimalistas`).
+- **Base de datos SQLite local (`Drift`):** en Windows portable guarda junto al `.exe` con respaldo automatico a `%APPDATA%` si la ruta es de solo lectura.
+- **Exportacion unificada HD:** menu **Exportar** con vista previa antes de guardar **Imagen PNG** o **PDF** (horario + catalogo completo), y menu **Respaldo** compatible con JSON de `v1` y `v2`.
 
 ---
 
@@ -106,12 +107,13 @@ La interfaz se adapta automaticamente con barra de navegacion inferior, interrup
 
 | Plataforma | Archivo | Descarga directa | Notas |
 | :--- | :--- | :--- | :--- |
-| **Android (7.0+ / minSdk 24)** | `OrganizadorHorario-v2.0.0-Android.apk` | [Descargar APK](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest/download/OrganizadorHorario-v2.0.0-Android.apk) | Habilita instalar apps de origen desconocido si Android lo solicita |
-| **Windows x64 (Portable)** | `OrganizadorHorario-v2.0.0-Win64-Portable.zip` | [Descargar ZIP Portable](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest/download/OrganizadorHorario-v2.0.0-Win64-Portable.zip) | Descomprime toda la carpeta y ejecuta `horario_escolar.exe` |
-| **Verificacion de integridad** | `SHA256SUMS.txt` | [Ver en Releases](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar-v1/releases/latest) | Permite comprobar hashes SHA-256 locales |
+| **Android (7.0+ / minSdk 24)** | `OrganizadorHorario-v2.0.0-Android.apk` | [Descargar APK](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest/download/OrganizadorHorario-v2.0.0-Android.apk) | Habilita instalar apps de origen desconocido si Android lo solicita |
+| **Windows x64 (Portable)** | `OrganizadorHorario-v2.0.0-Win64-Portable.zip` | [Descargar ZIP Portable](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest/download/OrganizadorHorario-v2.0.0-Win64-Portable.zip) | Descomprime toda la carpeta y ejecuta `horario_escolar.exe` |
+| **Verificacion de integridad** | `SHA256SUMS.txt` | [Ver en Releases](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/releases/latest) | Permite comprobar hashes SHA-256 locales |
 
 ### Opcion 2: Compilar desde codigo fuente
-Requisitos: Flutter SDK, Android SDK (para `.apk`) y Visual Studio con herramientas C++ + Modo de desarrollador activo en Windows (para `.exe`).
+
+Requisitos: **Flutter SDK**, **Android SDK** (para `.apk`) y **Visual Studio** con herramientas C++ + Modo de desarrollador activo en Windows (para `.exe`).
 
 ```powershell
 flutter pub get
@@ -120,7 +122,7 @@ flutter build apk --release
 flutter build windows --release
 ```
 
-Tambien puedes generar ambos entregables y sus hashes SHA-256 en `dist/` ejecutando:
+Para empaquetar ambos instalables y calcular `SHA256SUMS.txt` dentro de `dist/`:
 
 ```powershell
 .\scripts\package_releases.ps1
@@ -128,31 +130,33 @@ Tambien puedes generar ambos entregables y sus hashes SHA-256 en `dist/` ejecuta
 
 ---
 
-## Tecnologias y estructura del proyecto
+## Arquitectura y tecnologias
 
 - **Framework:** Flutter (Dart) para Android y Windows
-- **Estado:** Riverpod (`flutter_riverpod`)
-- **Base de datos:** SQLite local mediante Drift (`drift` + `sqlite3`)
-- **Exportacion y archivos:** `pdf`, `printing`, `file_picker`, `share_plus`
+- **Estado y reactividad:** Riverpod (`flutter_riverpod`)
+- **Persistencia offline:** SQLite mediante Drift (`drift` + `sqlite3`) con migraciones versionadas (`schemaVersion: 3`)
+- **Nativo plataforma:** Kotlin (`AppWidgetProvider` + `RemoteViewsService` + `MethodChannel`) en Android y C++ Win32 en Windows
+- **Exportacion:** `pdf`, `printing`, `file_picker`, `share_plus`
 
 ```text
 Organizador de Horario Escolar/
 ├── assets/
 │   ├── branding/app_icon_512.png
-│   ├── fonts/                   # Fuentes Roboto offline para PDF
-│   └── initial_data.json        # Datos de ejemplo iniciales
+│   ├── fonts/                       # Fuentes offline PlusJakartaSans y Roboto
+│   ├── guide/                       # Imagenes de la guia inicial (slide_1..3)
+│   └── initial_data.json            # Datos iniciales de ejemplo
 ├── docs/
-│   └── screenshots/             # Capturas reales de escritorio y movil
+│   └── screenshots/                 # Capturas reales de escritorio y movil
 ├── lib/
-│   ├── core/                    # Constantes, utilidades de tiempo y 7 temas
-│   ├── data/                    # Drift SQLite, resolvedor portable, JSON y PDF
-│   ├── domain/                  # Modelos inmutables y motor de colisiones/metricas
-│   ├── presentation/            # Providers Riverpod, shell responsivo y vistas
+│   ├── core/                        # Constantes, utilidades horarias y 7 temas
+│   ├── data/                        # Drift SQLite, canal widget Android, JSON y PDF
+│   ├── domain/                      # Modelos inmutables y motor de metricas/colisiones
+│   ├── presentation/                # Providers, shell responsivo, comparador y guia
 │   └── main.dart
-├── android/                     # Configuracion nativa Android (minSdk 24)
-├── windows/                     # Runner nativo Windows C++
-├── scripts/package_releases.ps1 # Empaquetado release (.apk y portable .zip)
-└── test/                        # Pruebas unitarias, de repositorio, PDF y widgets
+├── android/                         # Runner Android y widget nativo de inicio
+├── windows/                         # Runner Win32 con persistencia de ventana
+├── scripts/package_releases.ps1     # Empaquetado release (.apk y portable .zip)
+└── test/                            # Pruebas unitarias, widget, PDF y repositorio
 ```
 
 ---

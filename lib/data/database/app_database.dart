@@ -55,7 +55,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -67,6 +67,12 @@ class AppDatabase extends _$AppDatabase {
         if (from < 2) {
           await m.addColumn(appSettingsTable, appSettingsTable.scheduleZoom);
           await m.addColumn(appSettingsTable, appSettingsTable.fontSize);
+        }
+        if (from < 3) {
+          await m.addColumn(
+            appSettingsTable,
+            appSettingsTable.hasSeenOnboarding,
+          );
         }
       },
       beforeOpen: (OpeningDetails details) async {

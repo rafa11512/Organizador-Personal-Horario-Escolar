@@ -116,6 +116,21 @@ class $AppSettingsTableTable extends AppSettingsTable
     requiredDuringInsert: false,
     defaultValue: const Constant(14),
   );
+  static const VerificationMeta _hasSeenOnboardingMeta = const VerificationMeta(
+    'hasSeenOnboarding',
+  );
+  @override
+  late final GeneratedColumn<bool> hasSeenOnboarding = GeneratedColumn<bool>(
+    'has_seen_onboarding',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("has_seen_onboarding" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -128,6 +143,7 @@ class $AppSettingsTableTable extends AppSettingsTable
     activeDraftId,
     scheduleZoom,
     fontSize,
+    hasSeenOnboarding,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -208,6 +224,15 @@ class $AppSettingsTableTable extends AppSettingsTable
         fontSize.isAcceptableOrUnknown(data['font_size']!, _fontSizeMeta),
       );
     }
+    if (data.containsKey('has_seen_onboarding')) {
+      context.handle(
+        _hasSeenOnboardingMeta,
+        hasSeenOnboarding.isAcceptableOrUnknown(
+          data['has_seen_onboarding']!,
+          _hasSeenOnboardingMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -259,6 +284,10 @@ class $AppSettingsTableTable extends AppSettingsTable
         DriftSqlType.int,
         data['${effectivePrefix}font_size'],
       )!,
+      hasSeenOnboarding: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}has_seen_onboarding'],
+      )!,
     );
   }
 
@@ -283,6 +312,7 @@ class AppSettingsTableData extends DataClass
   final String? activeDraftId;
   final double scheduleZoom;
   final int fontSize;
+  final bool hasSeenOnboarding;
   const AppSettingsTableData({
     required this.id,
     required this.term,
@@ -294,6 +324,7 @@ class AppSettingsTableData extends DataClass
     this.activeDraftId,
     required this.scheduleZoom,
     required this.fontSize,
+    required this.hasSeenOnboarding,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -314,6 +345,7 @@ class AppSettingsTableData extends DataClass
     }
     map['schedule_zoom'] = Variable<double>(scheduleZoom);
     map['font_size'] = Variable<int>(fontSize);
+    map['has_seen_onboarding'] = Variable<bool>(hasSeenOnboarding);
     return map;
   }
 
@@ -331,6 +363,7 @@ class AppSettingsTableData extends DataClass
           : Value(activeDraftId),
       scheduleZoom: Value(scheduleZoom),
       fontSize: Value(fontSize),
+      hasSeenOnboarding: Value(hasSeenOnboarding),
     );
   }
 
@@ -350,6 +383,7 @@ class AppSettingsTableData extends DataClass
       activeDraftId: serializer.fromJson<String?>(json['activeDraftId']),
       scheduleZoom: serializer.fromJson<double>(json['scheduleZoom']),
       fontSize: serializer.fromJson<int>(json['fontSize']),
+      hasSeenOnboarding: serializer.fromJson<bool>(json['hasSeenOnboarding']),
     );
   }
   @override
@@ -366,6 +400,7 @@ class AppSettingsTableData extends DataClass
       'activeDraftId': serializer.toJson<String?>(activeDraftId),
       'scheduleZoom': serializer.toJson<double>(scheduleZoom),
       'fontSize': serializer.toJson<int>(fontSize),
+      'hasSeenOnboarding': serializer.toJson<bool>(hasSeenOnboarding),
     };
   }
 
@@ -380,6 +415,7 @@ class AppSettingsTableData extends DataClass
     Value<String?> activeDraftId = const Value.absent(),
     double? scheduleZoom,
     int? fontSize,
+    bool? hasSeenOnboarding,
   }) => AppSettingsTableData(
     id: id ?? this.id,
     term: term ?? this.term,
@@ -393,6 +429,7 @@ class AppSettingsTableData extends DataClass
         : this.activeDraftId,
     scheduleZoom: scheduleZoom ?? this.scheduleZoom,
     fontSize: fontSize ?? this.fontSize,
+    hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
   );
   AppSettingsTableData copyWithCompanion(AppSettingsTableCompanion data) {
     return AppSettingsTableData(
@@ -412,6 +449,9 @@ class AppSettingsTableData extends DataClass
           ? data.scheduleZoom.value
           : this.scheduleZoom,
       fontSize: data.fontSize.present ? data.fontSize.value : this.fontSize,
+      hasSeenOnboarding: data.hasSeenOnboarding.present
+          ? data.hasSeenOnboarding.value
+          : this.hasSeenOnboarding,
     );
   }
 
@@ -427,7 +467,8 @@ class AppSettingsTableData extends DataClass
           ..write('activeDays: $activeDays, ')
           ..write('activeDraftId: $activeDraftId, ')
           ..write('scheduleZoom: $scheduleZoom, ')
-          ..write('fontSize: $fontSize')
+          ..write('fontSize: $fontSize, ')
+          ..write('hasSeenOnboarding: $hasSeenOnboarding')
           ..write(')'))
         .toString();
   }
@@ -444,6 +485,7 @@ class AppSettingsTableData extends DataClass
     activeDraftId,
     scheduleZoom,
     fontSize,
+    hasSeenOnboarding,
   );
   @override
   bool operator ==(Object other) =>
@@ -458,7 +500,8 @@ class AppSettingsTableData extends DataClass
           other.activeDays == this.activeDays &&
           other.activeDraftId == this.activeDraftId &&
           other.scheduleZoom == this.scheduleZoom &&
-          other.fontSize == this.fontSize);
+          other.fontSize == this.fontSize &&
+          other.hasSeenOnboarding == this.hasSeenOnboarding);
 }
 
 class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
@@ -472,6 +515,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
   final Value<String?> activeDraftId;
   final Value<double> scheduleZoom;
   final Value<int> fontSize;
+  final Value<bool> hasSeenOnboarding;
   const AppSettingsTableCompanion({
     this.id = const Value.absent(),
     this.term = const Value.absent(),
@@ -483,6 +527,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.activeDraftId = const Value.absent(),
     this.scheduleZoom = const Value.absent(),
     this.fontSize = const Value.absent(),
+    this.hasSeenOnboarding = const Value.absent(),
   });
   AppSettingsTableCompanion.insert({
     this.id = const Value.absent(),
@@ -495,6 +540,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.activeDraftId = const Value.absent(),
     this.scheduleZoom = const Value.absent(),
     this.fontSize = const Value.absent(),
+    this.hasSeenOnboarding = const Value.absent(),
   }) : term = Value(term),
        theme = Value(theme),
        gridStyle = Value(gridStyle),
@@ -512,6 +558,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Expression<String>? activeDraftId,
     Expression<double>? scheduleZoom,
     Expression<int>? fontSize,
+    Expression<bool>? hasSeenOnboarding,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -524,6 +571,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       if (activeDraftId != null) 'active_draft_id': activeDraftId,
       if (scheduleZoom != null) 'schedule_zoom': scheduleZoom,
       if (fontSize != null) 'font_size': fontSize,
+      if (hasSeenOnboarding != null) 'has_seen_onboarding': hasSeenOnboarding,
     });
   }
 
@@ -538,6 +586,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Value<String?>? activeDraftId,
     Value<double>? scheduleZoom,
     Value<int>? fontSize,
+    Value<bool>? hasSeenOnboarding,
   }) {
     return AppSettingsTableCompanion(
       id: id ?? this.id,
@@ -550,6 +599,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       activeDraftId: activeDraftId ?? this.activeDraftId,
       scheduleZoom: scheduleZoom ?? this.scheduleZoom,
       fontSize: fontSize ?? this.fontSize,
+      hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
     );
   }
 
@@ -588,6 +638,9 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     if (fontSize.present) {
       map['font_size'] = Variable<int>(fontSize.value);
     }
+    if (hasSeenOnboarding.present) {
+      map['has_seen_onboarding'] = Variable<bool>(hasSeenOnboarding.value);
+    }
     return map;
   }
 
@@ -603,7 +656,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
           ..write('activeDays: $activeDays, ')
           ..write('activeDraftId: $activeDraftId, ')
           ..write('scheduleZoom: $scheduleZoom, ')
-          ..write('fontSize: $fontSize')
+          ..write('fontSize: $fontSize, ')
+          ..write('hasSeenOnboarding: $hasSeenOnboarding')
           ..write(')'))
         .toString();
   }
@@ -2593,6 +2647,7 @@ typedef $$AppSettingsTableTableCreateCompanionBuilder =
       Value<String?> activeDraftId,
       Value<double> scheduleZoom,
       Value<int> fontSize,
+      Value<bool> hasSeenOnboarding,
     });
 typedef $$AppSettingsTableTableUpdateCompanionBuilder =
     AppSettingsTableCompanion Function({
@@ -2606,6 +2661,7 @@ typedef $$AppSettingsTableTableUpdateCompanionBuilder =
       Value<String?> activeDraftId,
       Value<double> scheduleZoom,
       Value<int> fontSize,
+      Value<bool> hasSeenOnboarding,
     });
 
 class $$AppSettingsTableTableFilterComposer
@@ -2665,6 +2721,11 @@ class $$AppSettingsTableTableFilterComposer
 
   ColumnFilters<int> get fontSize => $composableBuilder(
     column: $table.fontSize,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hasSeenOnboarding => $composableBuilder(
+    column: $table.hasSeenOnboarding,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2727,6 +2788,11 @@ class $$AppSettingsTableTableOrderingComposer
     column: $table.fontSize,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get hasSeenOnboarding => $composableBuilder(
+    column: $table.hasSeenOnboarding,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableTableAnnotationComposer
@@ -2774,6 +2840,11 @@ class $$AppSettingsTableTableAnnotationComposer
 
   GeneratedColumn<int> get fontSize =>
       $composableBuilder(column: $table.fontSize, builder: (column) => column);
+
+  GeneratedColumn<bool> get hasSeenOnboarding => $composableBuilder(
+    column: $table.hasSeenOnboarding,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableTableManager
@@ -2823,6 +2894,7 @@ class $$AppSettingsTableTableTableManager
                 Value<String?> activeDraftId = const Value.absent(),
                 Value<double> scheduleZoom = const Value.absent(),
                 Value<int> fontSize = const Value.absent(),
+                Value<bool> hasSeenOnboarding = const Value.absent(),
               }) => AppSettingsTableCompanion(
                 id: id,
                 term: term,
@@ -2834,6 +2906,7 @@ class $$AppSettingsTableTableTableManager
                 activeDraftId: activeDraftId,
                 scheduleZoom: scheduleZoom,
                 fontSize: fontSize,
+                hasSeenOnboarding: hasSeenOnboarding,
               ),
           createCompanionCallback:
               ({
@@ -2847,6 +2920,7 @@ class $$AppSettingsTableTableTableManager
                 Value<String?> activeDraftId = const Value.absent(),
                 Value<double> scheduleZoom = const Value.absent(),
                 Value<int> fontSize = const Value.absent(),
+                Value<bool> hasSeenOnboarding = const Value.absent(),
               }) => AppSettingsTableCompanion.insert(
                 id: id,
                 term: term,
@@ -2858,6 +2932,7 @@ class $$AppSettingsTableTableTableManager
                 activeDraftId: activeDraftId,
                 scheduleZoom: scheduleZoom,
                 fontSize: fontSize,
+                hasSeenOnboarding: hasSeenOnboarding,
               ),
           withReferenceMapper: (p0) => p0
               .map(

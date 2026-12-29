@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Muestra tu horario diario por materia, horario, grupo y aula.</string>
+</resources>

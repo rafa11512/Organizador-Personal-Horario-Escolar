@@ -37,13 +37,35 @@ class ScheduleMetrics {
   bool get hasCollisions => collidingGroupIds.isNotEmpty;
 }
 
+/// Diferencia de seleccion de grupo para una misma materia entre dos borradores.
+@immutable
+class DraftGroupDiff {
+  const DraftGroupDiff({
+    required this.subject,
+    required this.leftGroup,
+    required this.rightGroup,
+  });
+
+  final SubjectModel subject;
+  final SubjectGroupModel? leftGroup;
+  final SubjectGroupModel? rightGroup;
+}
+
 /// Servicio puro para calculos de carga academica, empalmes y horas muertas.
 class ScheduleCalculator {
   ScheduleCalculator._();
 
   /// Resuelve los grupos actualmente seleccionados dentro del borrador activo.
   static List<SelectedGroupEntry> getSelectedGroups(ScheduleSnapshot snapshot) {
-    final selectedSet = snapshot.selectedGroupIds.toSet();
+    return getSelectedGroupsForIds(snapshot, snapshot.selectedGroupIds);
+  }
+
+  /// Resuelve los grupos seleccionados para un listado concreto de IDs de grupo.
+  static List<SelectedGroupEntry> getSelectedGroupsForIds(
+    ScheduleSnapshot snapshot,
+    List<String> selectedGroupIds,
+  ) {
+    final selectedSet = selectedGroupIds.toSet();
     final entries = <SelectedGroupEntry>[];
 
     for (final subject in snapshot.subjects) {
@@ -54,6 +76,76 @@ class ScheduleCalculator {
       }
     }
     return entries;
+  }
+
+  /// Obtiene la hora de inicio mas temprana y la hora de salida mas tardia
+  /// entre los bloques contenidos en [activeDays].
+  static ({int? earliestStartMinutes, int? latestEndMinutes}) getTimeRange(
+    List<SelectedGroupEntry> selectedGroups,
+    List<String> activeDays,
+  ) {
+    final activeSet = activeDays.toSet();
+    int? earliest;
+    int? latest;
+
+    for (final entry in selectedGroups) {
+      for (final slot in entry.group.schedule) {
+        if (!activeSet.contains(slot.day)) continue;
+        if (slot.endMinutes <= slot.startMinutes) continue;
+        if (earliest == null || slot.startMinutes < earliest) {
+          earliest = slot.startMinutes;
+        }
+        if (latest == null || slot.endMinutes > latest) {
+          latest = slot.endMinutes;
+        }
+      }
+    }
+    return (earliestStartMinutes: earliest, latestEndMinutes: latest);
+  }
+
+  /// Calcula las metricas para cualquier [DraftModel] especifico del snapshot.
+  static ScheduleMetrics calculateMetricsForDraft(
+    ScheduleSnapshot snapshot,
+    DraftModel draft,
+  ) {
+    return _calculateMetricsFromEntries(
+      selected: getSelectedGroupsForIds(snapshot, draft.selectedGroupIds),
+      activeDays: snapshot.settings.activeDays,
+    );
+  }
+
+  /// Devuelve las materias donde [leftDraft] y [rightDraft] difieren en grupo.
+  static List<DraftGroupDiff> diffDraftGroups({
+    required ScheduleSnapshot snapshot,
+    required DraftModel leftDraft,
+    required DraftModel rightDraft,
+  }) {
+    final leftSet = leftDraft.selectedGroupIds.toSet();
+    final rightSet = rightDraft.selectedGroupIds.toSet();
+    final diffs = <DraftGroupDiff>[];
+
+    for (final subject in snapshot.subjects) {
+      SubjectGroupModel? leftGroup;
+      SubjectGroupModel? rightGroup;
+      for (final group in subject.groups) {
+        if (leftGroup == null && leftSet.contains(group.id)) {
+          leftGroup = group;
+        }
+        if (rightGroup == null && rightSet.contains(group.id)) {
+          rightGroup = group;
+        }
+      }
+      if (leftGroup?.id != rightGroup?.id) {
+        diffs.add(
+          DraftGroupDiff(
+            subject: subject,
+            leftGroup: leftGroup,
+            rightGroup: rightGroup,
+          ),
+        );
+      }
+    }
+    return diffs;
   }
 
   /// Detecta todos los IDs de grupos cuyos bloques horarios se empalman en un
@@ -135,7 +227,16 @@ class ScheduleCalculator {
 
   /// Calcula todas las metricas consolidadas para un [ScheduleSnapshot].
   static ScheduleMetrics calculateMetrics(ScheduleSnapshot snapshot) {
-    final selected = getSelectedGroups(snapshot);
+    return _calculateMetricsFromEntries(
+      selected: getSelectedGroups(snapshot),
+      activeDays: snapshot.settings.activeDays,
+    );
+  }
+
+  static ScheduleMetrics _calculateMetricsFromEntries({
+    required List<SelectedGroupEntry> selected,
+    required List<String> activeDays,
+  }) {
     final collidingIds = detectCollidingGroupIds(selected);
 
     final uniqueSubjectIds = <String>{};
@@ -161,10 +262,7 @@ class ScheduleCalculator {
       }
     }
 
-    final gapMinutes = calculateGapMinutes(
-      selected,
-      snapshot.settings.activeDays,
-    );
+    final gapMinutes = calculateGapMinutes(selected, activeDays);
 
     return ScheduleMetrics(
       selectedSubjectsCount: uniqueSubjectIds.length,

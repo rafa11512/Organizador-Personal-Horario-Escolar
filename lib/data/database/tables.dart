@@ -36,6 +36,8 @@ class AppSettingsTable extends Table {
   TextColumn get activeDraftId => text().nullable()();
   RealColumn get scheduleZoom => real().withDefault(const Constant(1.0))();
   IntColumn get fontSize => integer().withDefault(const Constant(14))();
+  BoolColumn get hasSeenOnboarding =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

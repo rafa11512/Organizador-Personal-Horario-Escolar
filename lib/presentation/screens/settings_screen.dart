@@ -4,7 +4,9 @@ import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/data/database/database_path_resolver.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
+import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
+import 'package:horario_escolar/presentation/screens/about_screen.dart';
 import 'package:horario_escolar/presentation/widgets/backup_actions.dart';
 import 'package:horario_escolar/presentation/widgets/schedule_slot_block_card.dart';
 
@@ -688,6 +690,50 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
           ),
           const SizedBox(height: 12),
           _SettingsSectionCard(
+            title: 'Guia de Uso',
+            icon: Icons.help_outline_rounded,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Como usar la aplicacion',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textMain,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Recorrido visual rapido por el horario, atajos, widget y respaldos.',
+                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    ),
+                  ],
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    if (!widget.showHeader) {
+                      Navigator.of(context).pop();
+                    }
+                    ref
+                        .read(onboardingReplayRequestedProvider.notifier)
+                        .setOpen(true);
+                  },
+                  icon: const Icon(Icons.slideshow_rounded, size: 18),
+                  label: const Text('Ver guia de uso'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _SettingsSectionCard(
             title: 'Base de Datos Local y Copias de Seguridad',
             icon: Icons.storage_outlined,
             child: Column(
@@ -748,10 +794,28 @@ class _SettingsBodyState extends ConsumerState<_SettingsBody> {
                       icon: const Icon(Icons.refresh_rounded, size: 18),
                       label: const Text('Restablecer ejemplo'),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: () => BackupActions.clearAll(context, ref),
+                      icon: Icon(
+                        Icons.delete_sweep_outlined,
+                        size: 18,
+                        color: palette.danger,
+                      ),
+                      label: Text(
+                        'Limpiar todo',
+                        style: TextStyle(color: palette.danger),
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 12),
+          const _SettingsSectionCard(
+            title: 'Acerca de',
+            icon: Icons.info_outline_rounded,
+            child: AboutInlineContent(),
           ),
         ],
       ),

@@ -17,9 +17,9 @@ class ScheduleRepository {
   /// Garantiza que la base de datos tenga configuracion inicial y, si esta vacia
   /// en su primer arranque, carga [seedJson] o una configuracion minima segura.
   Future<void> ensureInitialized({String? seedJson}) async {
-    final existingSettings = await (_db.select(_db.appSettingsTable)
-          ..where((t) => t.id.equals(1)))
-        .getSingleOrNull();
+    final existingSettings = await (_db.select(
+      _db.appSettingsTable,
+    )..where((t) => t.id.equals(1))).getSingleOrNull();
     final existingDrafts = await _db.select(_db.drafts).get();
     final existingSubjects = await _db.select(_db.subjects).get();
 
@@ -42,7 +42,9 @@ class ScheduleRepository {
       final draftsAfterCheck = await _db.select(_db.drafts).get();
       if (draftsAfterCheck.isEmpty) {
         activeDraftId = 'draft-1';
-        await _db.into(_db.drafts).insert(
+        await _db
+            .into(_db.drafts)
+            .insert(
               DraftsCompanion.insert(
                 id: activeDraftId,
                 name: 'Opcion A',
@@ -55,7 +57,9 @@ class ScheduleRepository {
       }
 
       if (existingSettings == null) {
-        await _db.into(_db.appSettingsTable).insert(
+        await _db
+            .into(_db.appSettingsTable)
+            .insert(
               AppSettingsTableCompanion.insert(
                 id: const Value(1),
                 term: AppConstants.defaultTerm,
@@ -68,8 +72,9 @@ class ScheduleRepository {
               ),
             );
       } else if (existingSettings.activeDraftId != activeDraftId) {
-        await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
-            .write(
+        await (_db.update(
+          _db.appSettingsTable,
+        )..where((t) => t.id.equals(1))).write(
           AppSettingsTableCompanion(activeDraftId: Value(activeDraftId)),
         );
       }
@@ -79,42 +84,42 @@ class ScheduleRepository {
   /// Lee de forma consistente el estado completo desde SQLite.
   Future<ScheduleSnapshot> loadSnapshot() {
     return _db.transaction(() async {
-      final settingsRow = await (_db.select(_db.appSettingsTable)
-            ..where((t) => t.id.equals(1)))
-          .getSingleOrNull();
+      final settingsRow = await (_db.select(
+        _db.appSettingsTable,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
 
-      final subjectRows = await (_db.select(_db.subjects)
-            ..orderBy([
-              (t) => OrderingTerm.asc(t.sortOrder),
-              (t) => OrderingTerm.asc(t.name),
-            ]))
-          .get();
+      final subjectRows =
+          await (_db.select(_db.subjects)..orderBy([
+                (t) => OrderingTerm.asc(t.sortOrder),
+                (t) => OrderingTerm.asc(t.name),
+              ]))
+              .get();
 
-      final groupRows = await (_db.select(_db.subjectGroups)
-            ..orderBy([
-              (t) => OrderingTerm.asc(t.sortOrder),
-              (t) => OrderingTerm.asc(t.groupCode),
-            ]))
-          .get();
+      final groupRows =
+          await (_db.select(_db.subjectGroups)..orderBy([
+                (t) => OrderingTerm.asc(t.sortOrder),
+                (t) => OrderingTerm.asc(t.groupCode),
+              ]))
+              .get();
 
-      final slotRows = await (_db.select(_db.scheduleSlots)
-            ..orderBy([
-              (t) => OrderingTerm.asc(t.startMinutes),
-            ]))
-          .get();
+      final slotRows = await (_db.select(
+        _db.scheduleSlots,
+      )..orderBy([(t) => OrderingTerm.asc(t.startMinutes)])).get();
 
-      final draftRows = await (_db.select(_db.drafts)
-            ..orderBy([
-              (t) => OrderingTerm.asc(t.sortOrder),
-              (t) => OrderingTerm.asc(t.name),
-            ]))
-          .get();
+      final draftRows =
+          await (_db.select(_db.drafts)..orderBy([
+                (t) => OrderingTerm.asc(t.sortOrder),
+                (t) => OrderingTerm.asc(t.name),
+              ]))
+              .get();
 
       final selectionRows = await _db.select(_db.draftSelections).get();
 
       final slotsByGroup = <String, List<ScheduleSlotModel>>{};
       for (final slot in slotRows) {
-        slotsByGroup.putIfAbsent(slot.groupId, () => []).add(
+        slotsByGroup
+            .putIfAbsent(slot.groupId, () => [])
+            .add(
               ScheduleSlotModel(
                 id: slot.id,
                 day: slot.day,
@@ -126,7 +131,9 @@ class ScheduleRepository {
 
       final groupsBySubject = <String, List<SubjectGroupModel>>{};
       for (final group in groupRows) {
-        groupsBySubject.putIfAbsent(group.subjectId, () => []).add(
+        groupsBySubject
+            .putIfAbsent(group.subjectId, () => [])
+            .add(
               SubjectGroupModel(
                 id: group.id,
                 subjectId: group.subjectId,
@@ -181,9 +188,9 @@ class ScheduleRepository {
       final fallbackDraftId = drafts.isNotEmpty ? drafts.first.id : null;
       final resolvedActiveDraftId =
           settingsRow?.activeDraftId != null &&
-                  drafts.any((d) => d.id == settingsRow!.activeDraftId)
-              ? settingsRow!.activeDraftId
-              : fallbackDraftId;
+              drafts.any((d) => d.id == settingsRow!.activeDraftId)
+          ? settingsRow!.activeDraftId
+          : fallbackDraftId;
 
       final settings = settingsRow != null
           ? AppSettingsModel(
@@ -202,6 +209,7 @@ class ScheduleRepository {
                 AppConstants.minFontSize,
                 AppConstants.maxFontSize,
               ),
+              hasSeenOnboarding: settingsRow.hasSeenOnboarding,
             )
           : AppSettingsModel(
               term: AppConstants.defaultTerm,
@@ -213,6 +221,7 @@ class ScheduleRepository {
               activeDraftId: resolvedActiveDraftId,
               scheduleZoom: AppConstants.defaultScheduleZoom,
               fontSize: AppConstants.defaultFontSize,
+              hasSeenOnboarding: false,
             );
 
       return ScheduleSnapshot(
@@ -283,7 +292,9 @@ class ScheduleRepository {
 
       for (var sIdx = 0; sIdx < snapshot.subjects.length; sIdx++) {
         final subject = snapshot.subjects[sIdx];
-        await _db.into(_db.subjects).insert(
+        await _db
+            .into(_db.subjects)
+            .insert(
               SubjectsCompanion.insert(
                 id: subject.id,
                 code: subject.code,
@@ -297,7 +308,9 @@ class ScheduleRepository {
 
         for (var gIdx = 0; gIdx < subject.groups.length; gIdx++) {
           final group = subject.groups[gIdx];
-          await _db.into(_db.subjectGroups).insert(
+          await _db
+              .into(_db.subjectGroups)
+              .insert(
                 SubjectGroupsCompanion.insert(
                   id: group.id,
                   subjectId: subject.id,
@@ -313,7 +326,9 @@ class ScheduleRepository {
               );
 
           for (final slot in group.schedule) {
-            await _db.into(_db.scheduleSlots).insert(
+            await _db
+                .into(_db.scheduleSlots)
+                .insert(
                   ScheduleSlotsCompanion.insert(
                     id: slot.id,
                     groupId: group.id,
@@ -333,7 +348,9 @@ class ScheduleRepository {
 
       for (var dIdx = 0; dIdx < snapshot.drafts.length; dIdx++) {
         final draft = snapshot.drafts[dIdx];
-        await _db.into(_db.drafts).insert(
+        await _db
+            .into(_db.drafts)
+            .insert(
               DraftsCompanion.insert(
                 id: draft.id,
                 name: draft.name,
@@ -343,7 +360,9 @@ class ScheduleRepository {
 
         for (final groupId in draft.selectedGroupIds.toSet()) {
           if (!validGroupIds.contains(groupId)) continue;
-          await _db.into(_db.draftSelections).insert(
+          await _db
+              .into(_db.draftSelections)
+              .insert(
                 DraftSelectionsCompanion.insert(
                   draftId: draft.id,
                   groupId: groupId,
@@ -352,7 +371,9 @@ class ScheduleRepository {
         }
       }
 
-      await _db.into(_db.appSettingsTable).insert(
+      await _db
+          .into(_db.appSettingsTable)
+          .insert(
             AppSettingsTableCompanion.insert(
               id: const Value(1),
               term: snapshot.settings.term,
@@ -374,6 +395,7 @@ class ScheduleRepository {
                   AppConstants.maxFontSize,
                 ),
               ),
+              hasSeenOnboarding: Value(snapshot.settings.hasSeenOnboarding),
             ),
           );
     });
@@ -396,13 +418,14 @@ class ScheduleRepository {
     final safeHours = hoursPerWeek < 0 ? 0 : hoursPerWeek;
 
     await _db.transaction(() async {
-      final existing = await (_db.select(_db.subjects)
-            ..where((t) => t.id.equals(subjectId)))
-          .getSingleOrNull();
+      final existing = await (_db.select(
+        _db.subjects,
+      )..where((t) => t.id.equals(subjectId))).getSingleOrNull();
 
       if (existing != null) {
-        await (_db.update(_db.subjects)..where((t) => t.id.equals(subjectId)))
-            .write(
+        await (_db.update(
+          _db.subjects,
+        )..where((t) => t.id.equals(subjectId))).write(
           SubjectsCompanion(
             code: Value(code.trim()),
             name: Value(name.trim()),
@@ -413,7 +436,9 @@ class ScheduleRepository {
         );
       } else {
         final count = await _db.select(_db.subjects).get();
-        await _db.into(_db.subjects).insert(
+        await _db
+            .into(_db.subjects)
+            .insert(
               SubjectsCompanion.insert(
                 id: subjectId,
                 code: code.trim(),
@@ -432,8 +457,9 @@ class ScheduleRepository {
 
   /// Elimina una materia y en cascada sus grupos, bloques y selecciones en borradores.
   Future<void> deleteSubject(String subjectId) {
-    return (_db.delete(_db.subjects)..where((t) => t.id.equals(subjectId)))
-        .go();
+    return (_db.delete(
+      _db.subjects,
+    )..where((t) => t.id.equals(subjectId))).go();
   }
 
   /// Crea o actualiza un grupo y reemplaza sus bloques horarios de forma atomica.
@@ -454,14 +480,14 @@ class ScheduleRepository {
         : 'grp-${_uuid.v4()}';
 
     await _db.transaction(() async {
-      final existing = await (_db.select(_db.subjectGroups)
-            ..where((t) => t.id.equals(groupId)))
-          .getSingleOrNull();
+      final existing = await (_db.select(
+        _db.subjectGroups,
+      )..where((t) => t.id.equals(groupId))).getSingleOrNull();
 
       if (existing != null) {
-        await (_db.update(_db.subjectGroups)
-              ..where((t) => t.id.equals(groupId)))
-            .write(
+        await (_db.update(
+          _db.subjectGroups,
+        )..where((t) => t.id.equals(groupId))).write(
           SubjectGroupsCompanion(
             subjectId: Value(subjectId),
             groupCode: Value(groupCode.trim()),
@@ -473,14 +499,16 @@ class ScheduleRepository {
             review: Value(review.trim()),
           ),
         );
-        await (_db.delete(_db.scheduleSlots)
-              ..where((t) => t.groupId.equals(groupId)))
-            .go();
+        await (_db.delete(
+          _db.scheduleSlots,
+        )..where((t) => t.groupId.equals(groupId))).go();
       } else {
-        final siblingGroups = await (_db.select(_db.subjectGroups)
-              ..where((t) => t.subjectId.equals(subjectId)))
-            .get();
-        await _db.into(_db.subjectGroups).insert(
+        final siblingGroups = await (_db.select(
+          _db.subjectGroups,
+        )..where((t) => t.subjectId.equals(subjectId))).get();
+        await _db
+            .into(_db.subjectGroups)
+            .insert(
               SubjectGroupsCompanion.insert(
                 id: groupId,
                 subjectId: subjectId,
@@ -504,7 +532,9 @@ class ScheduleRepository {
           slotId = '${groupId}_slot_${_uuid.v4()}';
           usedSlotIds.add(slotId);
         }
-        await _db.into(_db.scheduleSlots).insert(
+        await _db
+            .into(_db.scheduleSlots)
+            .insert(
               ScheduleSlotsCompanion.insert(
                 id: slotId,
                 groupId: groupId,
@@ -521,8 +551,9 @@ class ScheduleRepository {
 
   /// Elimina un grupo y en cascada sus horarios y selecciones en borradores.
   Future<void> deleteGroup(String groupId) {
-    return (_db.delete(_db.subjectGroups)..where((t) => t.id.equals(groupId)))
-        .go();
+    return (_db.delete(
+      _db.subjectGroups,
+    )..where((t) => t.id.equals(groupId))).go();
   }
 
   /// Actualiza la evaluacion de un docente para un grupo especifico.
@@ -533,8 +564,9 @@ class ScheduleRepository {
     required List<String> tags,
     required String review,
   }) {
-    return (_db.update(_db.subjectGroups)..where((t) => t.id.equals(groupId)))
-        .write(
+    return (_db.update(
+      _db.subjectGroups,
+    )..where((t) => t.id.equals(groupId))).write(
       SubjectGroupsCompanion(
         professorRating: Value(rating.clamp(0.0, 5.0)),
         professorDifficulty: Value(difficulty.trim()),
@@ -547,49 +579,50 @@ class ScheduleRepository {
   /// Activa o desactiva un grupo en el borrador actualmente seleccionado.
   Future<void> toggleGroupInActiveDraft(String groupId) {
     return _db.transaction(() async {
-      final groupExists = await (_db.select(_db.subjectGroups)
-            ..where((t) => t.id.equals(groupId)))
-          .getSingleOrNull();
+      final groupExists = await (_db.select(
+        _db.subjectGroups,
+      )..where((t) => t.id.equals(groupId))).getSingleOrNull();
       if (groupExists == null) return;
 
-      final settings = await (_db.select(_db.appSettingsTable)
-            ..where((t) => t.id.equals(1)))
-          .getSingleOrNull();
+      final settings = await (_db.select(
+        _db.appSettingsTable,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
       var activeDraftId = settings?.activeDraftId;
-      final drafts = await (_db.select(_db.drafts)
-            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-          .get();
+      final drafts = await (_db.select(
+        _db.drafts,
+      )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
       if (drafts.isEmpty) return;
 
       if (activeDraftId == null || !drafts.any((d) => d.id == activeDraftId)) {
         activeDraftId = drafts.first.id;
         if (settings != null) {
-          await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
-              .write(
+          await (_db.update(
+            _db.appSettingsTable,
+          )..where((t) => t.id.equals(1))).write(
             AppSettingsTableCompanion(activeDraftId: Value(activeDraftId)),
           );
         }
       }
 
       final resolvedDraftId = activeDraftId;
-      final existing = await (_db.select(_db.draftSelections)
-            ..where(
-              (t) =>
-                  t.draftId.equals(resolvedDraftId) &
-                  t.groupId.equals(groupId),
-            ))
-          .getSingleOrNull();
-
-      if (existing != null) {
-        await (_db.delete(_db.draftSelections)
-              ..where(
+      final existing =
+          await (_db.select(_db.draftSelections)..where(
                 (t) =>
                     t.draftId.equals(resolvedDraftId) &
                     t.groupId.equals(groupId),
               ))
+              .getSingleOrNull();
+
+      if (existing != null) {
+        await (_db.delete(_db.draftSelections)..where(
+              (t) =>
+                  t.draftId.equals(resolvedDraftId) & t.groupId.equals(groupId),
+            ))
             .go();
       } else {
-        await _db.into(_db.draftSelections).insert(
+        await _db
+            .into(_db.draftSelections)
+            .insert(
               DraftSelectionsCompanion.insert(
                 draftId: resolvedDraftId,
                 groupId: groupId,
@@ -605,26 +638,28 @@ class ScheduleRepository {
     required List<String> groupIds,
   }) {
     return _db.transaction(() async {
-      final draft = await (_db.select(_db.drafts)
-            ..where((t) => t.id.equals(draftId)))
-          .getSingleOrNull();
+      final draft = await (_db.select(
+        _db.drafts,
+      )..where((t) => t.id.equals(draftId))).getSingleOrNull();
       if (draft == null) return;
 
-      await (_db.delete(_db.draftSelections)
-            ..where((t) => t.draftId.equals(draftId)))
-          .go();
+      await (_db.delete(
+        _db.draftSelections,
+      )..where((t) => t.draftId.equals(draftId))).go();
 
       final uniqueIds = groupIds.toSet();
       if (uniqueIds.isEmpty) return;
 
-      final existingGroups = await (_db.select(_db.subjectGroups)
-            ..where((t) => t.id.isIn(uniqueIds.toList(growable: false))))
-          .get();
+      final existingGroups = await (_db.select(
+        _db.subjectGroups,
+      )..where((t) => t.id.isIn(uniqueIds.toList(growable: false)))).get();
       final validGroupIds = existingGroups.map((g) => g.id).toSet();
 
       for (final groupId in uniqueIds) {
         if (!validGroupIds.contains(groupId)) continue;
-        await _db.into(_db.draftSelections).insert(
+        await _db
+            .into(_db.draftSelections)
+            .insert(
               DraftSelectionsCompanion.insert(
                 draftId: draftId,
                 groupId: groupId,
@@ -642,11 +677,13 @@ class ScheduleRepository {
     final draftId = 'draft-${_uuid.v4()}';
     await _db.transaction(() async {
       final existingDrafts = await _db.select(_db.drafts).get();
-      final settings = await (_db.select(_db.appSettingsTable)
-            ..where((t) => t.id.equals(1)))
-          .getSingleOrNull();
+      final settings = await (_db.select(
+        _db.appSettingsTable,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
 
-      await _db.into(_db.drafts).insert(
+      await _db
+          .into(_db.drafts)
+          .insert(
             DraftsCompanion.insert(
               id: draftId,
               name: name.trim(),
@@ -655,11 +692,13 @@ class ScheduleRepository {
           );
 
       if (copyCurrentSelection && settings?.activeDraftId != null) {
-        final currentSelections = await (_db.select(_db.draftSelections)
-              ..where((t) => t.draftId.equals(settings!.activeDraftId!)))
-            .get();
+        final currentSelections = await (_db.select(
+          _db.draftSelections,
+        )..where((t) => t.draftId.equals(settings!.activeDraftId!))).get();
         for (final sel in currentSelections) {
-          await _db.into(_db.draftSelections).insert(
+          await _db
+              .into(_db.draftSelections)
+              .insert(
                 DraftSelectionsCompanion.insert(
                   draftId: draftId,
                   groupId: sel.groupId,
@@ -669,9 +708,7 @@ class ScheduleRepository {
       }
 
       await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
-          .write(
-        AppSettingsTableCompanion(activeDraftId: Value(draftId)),
-      );
+          .write(AppSettingsTableCompanion(activeDraftId: Value(draftId)));
     });
     return draftId;
   }
@@ -679,20 +716,21 @@ class ScheduleRepository {
   /// Cambia el borrador activo.
   Future<void> switchDraft(String draftId) {
     return _db.transaction(() async {
-      final draft = await (_db.select(_db.drafts)
-            ..where((t) => t.id.equals(draftId)))
-          .getSingleOrNull();
+      final draft = await (_db.select(
+        _db.drafts,
+      )..where((t) => t.id.equals(draftId))).getSingleOrNull();
       if (draft == null) return;
 
       await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
-          .write(
-        AppSettingsTableCompanion(activeDraftId: Value(draftId)),
-      );
+          .write(AppSettingsTableCompanion(activeDraftId: Value(draftId)));
     });
   }
 
   /// Renombra un borrador existente.
-  Future<void> renameDraft({required String draftId, required String newName}) async {
+  Future<void> renameDraft({
+    required String draftId,
+    required String newName,
+  }) async {
     final trimmed = newName.trim();
     if (trimmed.isEmpty) return;
     await (_db.update(_db.drafts)..where((t) => t.id.equals(draftId))).write(
@@ -703,21 +741,22 @@ class ScheduleRepository {
   /// Elimina un borrador siempre que quede al menos uno en la base.
   Future<bool> deleteDraft(String draftId) {
     return _db.transaction(() async {
-      final allDrafts = await (_db.select(_db.drafts)
-            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
-          .get();
+      final allDrafts = await (_db.select(
+        _db.drafts,
+      )..orderBy([(t) => OrderingTerm.asc(t.sortOrder)])).get();
       if (allDrafts.length <= 1) return false;
 
       await (_db.delete(_db.drafts)..where((t) => t.id.equals(draftId))).go();
 
       final remaining = allDrafts.where((d) => d.id != draftId).toList();
-      final settings = await (_db.select(_db.appSettingsTable)
-            ..where((t) => t.id.equals(1)))
-          .getSingleOrNull();
+      final settings = await (_db.select(
+        _db.appSettingsTable,
+      )..where((t) => t.id.equals(1))).getSingleOrNull();
 
       if (settings?.activeDraftId == draftId && remaining.isNotEmpty) {
-        await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
-            .write(
+        await (_db.update(
+          _db.appSettingsTable,
+        )..where((t) => t.id.equals(1))).write(
           AppSettingsTableCompanion(activeDraftId: Value(remaining.first.id)),
         );
       }
@@ -735,6 +774,7 @@ class ScheduleRepository {
     List<String>? activeDays,
     double? scheduleZoom,
     int? fontSize,
+    bool? hasSeenOnboarding,
   }) {
     final normalizedZoom = scheduleZoom?.clamp(
       AppConstants.minScheduleZoom,
@@ -744,21 +784,26 @@ class ScheduleRepository {
       AppConstants.minFontSize,
       AppConstants.maxFontSize,
     );
-    return (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(1)))
-        .write(
+    return (_db.update(
+      _db.appSettingsTable,
+    )..where((t) => t.id.equals(1))).write(
       AppSettingsTableCompanion(
         term: term != null ? Value(term.trim()) : const Value.absent(),
         theme: theme != null ? Value(theme) : const Value.absent(),
         gridStyle: gridStyle != null ? Value(gridStyle) : const Value.absent(),
         startHour: startHour != null ? Value(startHour) : const Value.absent(),
         endHour: endHour != null ? Value(endHour) : const Value.absent(),
-        activeDays:
-            activeDays != null ? Value(activeDays) : const Value.absent(),
+        activeDays: activeDays != null
+            ? Value(activeDays)
+            : const Value.absent(),
         scheduleZoom: normalizedZoom != null
             ? Value(normalizedZoom)
             : const Value.absent(),
         fontSize: normalizedFontSize != null
             ? Value(normalizedFontSize)
+            : const Value.absent(),
+        hasSeenOnboarding: hasSeenOnboarding != null
+            ? Value(hasSeenOnboarding)
             : const Value.absent(),
       ),
     );
@@ -772,13 +817,50 @@ class ScheduleRepository {
 
   /// Valida un JSON de respaldo (v1 o v2) y reemplaza la base de forma atomica.
   Future<void> importBackupJson(String rawJson) async {
+    final current = await loadSnapshot();
     final snapshot = JsonBackupService.parseAndValidate(rawJson);
-    await replaceAllData(snapshot);
+    await replaceAllData(
+      ScheduleSnapshot(
+        settings: snapshot.settings.copyWith(
+          hasSeenOnboarding: current.settings.hasSeenOnboarding,
+        ),
+        subjects: snapshot.subjects,
+        drafts: snapshot.drafts,
+      ),
+    );
   }
 
   /// Restaura la base de datos al contenido de ejemplo inicial.
   Future<void> resetToSeed(String seedJson) async {
+    final current = await loadSnapshot();
     final snapshot = JsonBackupService.parseAndValidate(seedJson);
-    await replaceAllData(snapshot);
+    await replaceAllData(
+      ScheduleSnapshot(
+        settings: snapshot.settings.copyWith(
+          hasSeenOnboarding: current.settings.hasSeenOnboarding,
+        ),
+        subjects: snapshot.subjects,
+        drafts: snapshot.drafts,
+      ),
+    );
+  }
+
+  /// Vacia materias, grupos y borradores dejando un borrador limpio y
+  /// conservando las preferencias visuales actuales del usuario.
+  Future<void> clearAllData() async {
+    final current = await loadSnapshot();
+    final emptySnapshot = ScheduleSnapshot(
+      settings: current.settings.copyWith(activeDraftId: 'draft-1'),
+      subjects: const <SubjectModel>[],
+      drafts: const <DraftModel>[
+        DraftModel(
+          id: 'draft-1',
+          name: 'Opcion A',
+          sortOrder: 0,
+          selectedGroupIds: <String>[],
+        ),
+      ],
+    );
+    await replaceAllData(emptySnapshot);
   }
 }

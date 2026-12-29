@@ -75,6 +75,7 @@ flutter:
     - assets/initial_data.json
     - assets/fonts/Roboto-Regular.ttf
     - assets/fonts/Roboto-Bold.ttf
+    - assets/guide/
 
   fonts:
     - family: PlusJakartaSans

@@ -37,6 +37,7 @@ void main() {
     final repo = ScheduleRepository(db);
     await tester.runAsync(() async {
       await repo.ensureInitialized(seedJson: seedJson);
+      await repo.updateSettings(hasSeenOnboarding: true);
       if (initialTheme != null) {
         await repo.updateSettings(theme: initialTheme);
       }

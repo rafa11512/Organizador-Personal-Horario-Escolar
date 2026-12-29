@@ -4,9 +4,40 @@ import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/core/utils/time_utils.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
+import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 import 'package:horario_escolar/presentation/widgets/color_palette_picker.dart';
 import 'package:horario_escolar/presentation/widgets/schedule_export_actions.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_undo_helper.dart';
+
+/// Abre el dialogo de creacion o edicion de grupo y guarda cambios en SQLite.
+Future<bool> showGroupEditorDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  required String subjectId,
+  SubjectGroupModel? existing,
+}) async {
+  final result = await showDialog<_GroupFormResult>(
+    context: context,
+    builder: (_) => _GroupFormDialog(existing: existing),
+  );
+  if (result == null || !context.mounted) return false;
+
+  final repo = await ref.read(scheduleRepositoryProvider.future);
+  await repo.upsertGroup(
+    id: existing?.id,
+    subjectId: subjectId,
+    groupCode: result.groupCode,
+    classroom: result.classroom,
+    professor: result.professor,
+    professorRating: result.professorRating,
+    professorDifficulty: result.professorDifficulty,
+    tags: result.tags,
+    review: existing?.review ?? '',
+    schedule: result.schedule,
+  );
+  return true;
+}
 
 /// Pantalla CRUD para administrar materias, grupos y sus bloques horarios.
 class ManageSubjectsScreen extends ConsumerStatefulWidget {
@@ -21,9 +52,21 @@ class ManageSubjectsScreen extends ConsumerStatefulWidget {
 
 class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
   String _query = '';
+  final FocusNode _searchFocusNode = FocusNode(debugLabel: 'ManageSearchFocus');
+
+  @override
+  void dispose() {
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(searchShortcutTriggerProvider, (prev, next) {
+      if (prev != next && mounted) {
+        _searchFocusNode.requestFocus();
+      }
+    });
     final palette = AppPalette.of(context);
     final selectedSet = widget.snapshot.selectedGroupIds.toSet();
     final q = _query.trim().toLowerCase();
@@ -77,6 +120,7 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
                   SizedBox(
                     width: 240,
                     child: TextField(
+                      focusNode: _searchFocusNode,
                       decoration: const InputDecoration(
                         hintText: 'Filtrar materias...',
                         prefixIcon: Icon(Icons.search, size: 19),
@@ -196,32 +240,27 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final repo = await ref.read(scheduleRepositoryProvider.future);
-    await repo.deleteSubject(subject.id);
+    await ScheduleUndoHelper.runDestructiveWithUndo(
+      context: context,
+      ref: ref,
+      undoLabel: 'eliminacion de "${subject.name}"',
+      successMessage: 'Materia "${subject.name}" eliminada.',
+      action: (repo) async {
+        await repo.deleteSubject(subject.id);
+        return true;
+      },
+    );
   }
 
   Future<void> _openGroupDialog({
     required String subjectId,
     SubjectGroupModel? existing,
   }) async {
-    final result = await showDialog<_GroupFormResult>(
-      context: context,
-      builder: (_) => _GroupFormDialog(existing: existing),
-    );
-    if (result == null || !mounted) return;
-
-    final repo = await ref.read(scheduleRepositoryProvider.future);
-    await repo.upsertGroup(
-      id: existing?.id,
+    await showGroupEditorDialog(
+      context,
+      ref,
       subjectId: subjectId,
-      groupCode: result.groupCode,
-      classroom: result.classroom,
-      professor: result.professor,
-      professorRating: result.professorRating,
-      professorDifficulty: result.professorDifficulty,
-      tags: result.tags,
-      review: existing?.review ?? '',
-      schedule: result.schedule,
+      existing: existing,
     );
   }
 
@@ -249,8 +288,16 @@ class _ManageSubjectsScreenState extends ConsumerState<ManageSubjectsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final repo = await ref.read(scheduleRepositoryProvider.future);
-    await repo.deleteGroup(group.id);
+    await ScheduleUndoHelper.runDestructiveWithUndo(
+      context: context,
+      ref: ref,
+      undoLabel: 'eliminacion del Grupo ${group.groupCode}',
+      successMessage: 'Grupo ${group.groupCode} eliminado.',
+      action: (repo) async {
+        await repo.deleteGroup(group.id);
+        return true;
+      },
+    );
   }
 }
 

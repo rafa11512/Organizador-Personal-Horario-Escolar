@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
+import 'package:horario_escolar/data/platform/android_widget_service.dart';
+import 'package:horario_escolar/domain/models/schedule_models.dart';
+import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 import 'package:horario_escolar/presentation/widgets/app_shell.dart';
+import 'package:horario_escolar/presentation/widgets/onboarding_guide_overlay.dart';
 import 'package:horario_escolar/presentation/widgets/startup_intro_overlay.dart';
 
 void main() {
@@ -20,19 +24,49 @@ class HorarioEscolarApp extends ConsumerStatefulWidget {
 
 class _HorarioEscolarAppState extends ConsumerState<HorarioEscolarApp> {
   bool _showIntro = true;
+  bool _guideDismissedThisSession = false;
 
   void _dismissIntro() {
     if (!mounted || !_showIntro) return;
     setState(() => _showIntro = false);
   }
 
+  Future<void> _completeGuide(ScheduleSnapshot? snapshot) async {
+    if (!mounted) return;
+    setState(() => _guideDismissedThisSession = true);
+    ref.read(onboardingReplayRequestedProvider.notifier).setOpen(false);
+    if (snapshot != null && !snapshot.settings.hasSeenOnboarding) {
+      final repo = await ref.read(scheduleRepositoryProvider.future);
+      await repo.updateSettings(hasSeenOnboarding: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final snapshotAsync = ref.watch(scheduleSnapshotProvider);
     final metricsAsync = ref.watch(scheduleMetricsProvider);
+    final replayGuide = ref.watch(onboardingReplayRequestedProvider);
 
+    ref.listen<AsyncValue<ScheduleSnapshot>>(scheduleSnapshotProvider, (
+      _,
+      next,
+    ) {
+      final snap = next.asData?.value;
+      final metrics = ref.read(scheduleMetricsProvider).asData?.value;
+      if (snap != null && metrics != null) {
+        AndroidWidgetService.syncIfAndroid(snap, metrics);
+      }
+    });
+
+    final snapshotData = snapshotAsync.asData?.value;
     final activeThemeId =
-        snapshotAsync.asData?.value.settings.theme ?? AppConstants.defaultTheme;
+        snapshotData?.settings.theme ?? AppConstants.defaultTheme;
+    final needsFirstRunGuide =
+        snapshotData != null &&
+        !snapshotData.settings.hasSeenOnboarding &&
+        !_guideDismissedThisSession;
+    final showGuide = !_showIntro && (replayGuide || needsFirstRunGuide);
+    final overlayBlocksShell = _showIntro || showGuide;
 
     final mainContent = snapshotAsync.when(
       loading: () => const Scaffold(
@@ -65,7 +99,11 @@ class _HorarioEscolarAppState extends ConsumerState<HorarioEscolarApp> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        return AppShell(snapshot: snapshot, metrics: metrics);
+        return AppShell(
+          snapshot: snapshot,
+          metrics: metrics,
+          isIntroActive: overlayBlocksShell,
+        );
       },
     );
 
@@ -79,15 +117,21 @@ class _HorarioEscolarAppState extends ConsumerState<HorarioEscolarApp> {
         fit: StackFit.expand,
         children: [
           ExcludeFocus(
-            excluding: _showIntro,
+            excluding: overlayBlocksShell,
             child: ExcludeSemantics(
-              excluding: _showIntro,
+              excluding: overlayBlocksShell,
               child: AbsorbPointer(
-                absorbing: _showIntro,
+                absorbing: overlayBlocksShell,
                 child: mainContent,
               ),
             ),
           ),
+          if (showGuide)
+            Positioned.fill(
+              child: OnboardingGuideOverlay(
+                onCompleted: () => _completeGuide(snapshotData),
+              ),
+            ),
           if (_showIntro)
             Positioned.fill(
               child: StartupIntroOverlay(onFinished: _dismissIntro),

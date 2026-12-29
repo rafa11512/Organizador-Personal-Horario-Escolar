@@ -3,105 +3,15 @@ import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const String _githubProfileUrl = 'https://github.com/rafa11512';
+const String _repoUrl =
+    'https://github.com/rafa11512/Organizador-Personal-Horario-Escolar';
 
-/// Abre la ventana flotante "Acerca de" sobre la vista actual.
-Future<void> showAboutDialogModal(BuildContext context) {
-  return showDialog<void>(
-    context: context,
-    builder: (_) => const AboutDialogModal(),
-  );
-}
+/// Bloque estructurado "Acerca de" pensado para integrarse en Configuracion.
+class AboutInlineContent extends StatelessWidget {
+  const AboutInlineContent({super.key});
 
-/// Ventana modal flotante con informacion del proyecto, version y autor.
-class AboutDialogModal extends StatelessWidget {
-  const AboutDialogModal({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final isCompact = screenWidth < 640;
-
-    return AlertDialog(
-      insetPadding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 16 : 40,
-        vertical: 24,
-      ),
-      titlePadding: const EdgeInsets.fromLTRB(20, 14, 12, 0),
-      contentPadding: const EdgeInsets.fromLTRB(24, 10, 24, 12),
-      title: Row(
-        children: [
-          Icon(Icons.info_outline_rounded, color: palette.accentPrimary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Acerca de',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: palette.settingsSurfaceText,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Cerrar',
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close_rounded),
-          ),
-        ],
-      ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500),
-        child: const SingleChildScrollView(
-          child: _AboutContent(compact: true),
-        ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cerrar'),
-        ),
-      ],
-    );
-  }
-}
-
-/// Vista informativa del proyecto, arquitectura local y creditos.
-class AboutScreen extends StatelessWidget {
-  const AboutScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: palette.settingsSurfaceBg,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.settingsSurfaceBorder),
-            ),
-            child: const _AboutContent(compact: false),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AboutContent extends StatelessWidget {
-  const _AboutContent({required this.compact});
-
-  final bool compact;
-
-  Future<void> _openGithubProfile(BuildContext context) async {
-    final uri = Uri.parse(_githubProfileUrl);
+  Future<void> _launchExternal(BuildContext context, String url) async {
+    final uri = Uri.parse(url);
     try {
       final launched = await launchUrl(
         uri,
@@ -109,16 +19,14 @@ class _AboutContent extends StatelessWidget {
       );
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo abrir el navegador: $_githubProfileUrl'),
-          ),
+          SnackBar(content: Text('No se pudo abrir el navegador: $url')),
         );
       }
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('No se pudo abrir el enlace de GitHub.'),
+          content: Text('No se pudo abrir el enlace externo.'),
         ),
       );
     }
@@ -127,91 +35,162 @@ class _AboutContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final badgeFg = contrastForegroundFor(palette.accentPrimary);
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(
-          Icons.school_outlined,
-          size: compact ? 52 : 60,
-          color: palette.accentPrimary,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: palette.accentPrimary,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(
+                Icons.calendar_today_rounded,
+                size: 22,
+                color: badgeFg,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Organizador de Horario Escolar',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: palette.settingsSurfaceText,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.accentPrimary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: palette.accentPrimary.withValues(
+                              alpha: 0.35,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          'v2.0',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: palette.accentPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'SQLite Local · Multiplataforma (Windows y Android)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.accentPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Text(
-          'Organizador de Horario Escolar',
-          textAlign: TextAlign.center,
+          'Herramienta interactiva para planificar tu reinscripcion, detectar empalmes, comparar borradores y evaluar docentes de forma visual y privada en tu dispositivo.',
           style: TextStyle(
-            fontSize: compact ? 20 : 22,
-            fontWeight: FontWeight.w700,
-            color: palette.settingsSurfaceText,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Version 2.0 (SQLite Local + Multiplataforma)',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: palette.accentPrimary,
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'Herramienta interactiva disenada para ayudar a los estudiantes a planificar su reinscripcion, detectar empalmes, comparar borradores y evaluar docentes de forma visual y privada en su dispositivo.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 12.5,
             height: 1.45,
-            color: palette.settingsSurfaceText,
-          ),
-        ),
-        const SizedBox(height: 18),
-        Divider(color: palette.settingsSurfaceBorder),
-        const SizedBox(height: 14),
-        Text(
-          'DISENADO POR',
-          style: TextStyle(
-            fontSize: 11.5,
-            letterSpacing: 1.1,
             color: palette.textMuted,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'Rafael Piedra S.',
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-            color: palette.settingsSurfaceText,
-          ),
-        ),
         const SizedBox(height: 12),
-        Tooltip(
-          message: 'Abrir perfil de GitHub ($_githubProfileUrl)',
-          child: Material(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
             color: palette.bgCard,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => _openGithubProfile(context),
-              child: Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: palette.settingsSurfaceBorder),
-                ),
-                child: SizedBox(
-                  width: 26,
-                  height: 26,
-                  child: CustomPaint(
-                    painter: _GitHubMarkPainter(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: palette.borderColor),
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'DISENADO POR',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      letterSpacing: 0.9,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Rafael Piedra S.',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
                       color: palette.settingsSurfaceText,
                     ),
                   ),
-                ),
+                ],
               ),
-            ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Tooltip(
+                    message: 'Abrir repositorio del proyecto',
+                    child: OutlinedButton.icon(
+                      onPressed: () => _launchExternal(context, _repoUrl),
+                      icon: const Icon(Icons.code_rounded, size: 16),
+                      label: const Text('Repositorio'),
+                    ),
+                  ),
+                  Tooltip(
+                    message: 'Abrir perfil de GitHub ($_githubProfileUrl)',
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          _launchExternal(context, _githubProfileUrl),
+                      icon: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CustomPaint(
+                          painter: _GitHubMarkPainter(
+                            color: palette.settingsSurfaceText,
+                          ),
+                        ),
+                      ),
+                      label: const Text('rafa11512'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
@@ -6,7 +7,6 @@ import 'package:horario_escolar/domain/models/schedule_models.dart';
 import 'package:horario_escolar/domain/services/schedule_calculator.dart';
 import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
-import 'package:horario_escolar/presentation/screens/about_screen.dart';
 import 'package:horario_escolar/presentation/screens/manage_subjects_screen.dart';
 import 'package:horario_escolar/presentation/screens/professors_screen.dart';
 import 'package:horario_escolar/presentation/screens/schedule_screen.dart';
@@ -14,20 +14,24 @@ import 'package:horario_escolar/presentation/screens/settings_screen.dart';
 import 'package:horario_escolar/presentation/widgets/backup_actions.dart';
 import 'package:horario_escolar/presentation/widgets/materias_grupos_panel.dart';
 import 'package:horario_escolar/presentation/widgets/resumen_carga_card.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_export_actions.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_undo_helper.dart';
 
 /// Contenedor principal responsivo que adapta la navegacion a PC, tablet y movil.
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     super.key,
     required this.snapshot,
     required this.metrics,
+    this.isIntroActive = false,
   });
 
   final ScheduleSnapshot snapshot;
   final ScheduleMetrics metrics;
+  final bool isIntroActive;
 
   static const List<({AppSection section, String label, IconData icon})>
-      _navItems = [
+  _navItems = [
     (
       section: AppSection.schedule,
       label: 'Horario Semanal',
@@ -48,12 +52,34 @@ class AppShell extends ConsumerWidget {
       label: 'Configuracion',
       icon: Icons.tune_rounded,
     ),
-    (
-      section: AppSection.about,
-      label: 'Acerca de',
-      icon: Icons.info_outline_rounded,
-    ),
   ];
+
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  final FocusNode _shortcutFocusNode = FocusNode(
+    debugLabel: 'AppShellShortcuts',
+  );
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isIntroActive && !widget.isIntroActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _shortcutFocusNode.canRequestFocus) {
+          _shortcutFocusNode.requestFocus();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _shortcutFocusNode.dispose();
+    super.dispose();
+  }
 
   void _handleNavSelect(
     BuildContext context,
@@ -64,15 +90,28 @@ class AppShell extends ConsumerWidget {
       showSettingsDialog(context);
       return;
     }
-    if (section == AppSection.about) {
-      showAboutDialogModal(context);
-      return;
+    if (section != AppSection.schedule) {
+      ref.read(hoveredPreviewGroupIdProvider.notifier).setGroupId(null);
     }
     ref.read(currentSectionProvider.notifier).select(section);
   }
 
+  bool _canTriggerShortcut(BuildContext context) {
+    return ModalRoute.of(context)?.isCurrent ?? true;
+  }
+
+  bool _isEditableTextFocused() {
+    final primary = FocusManager.instance.primaryFocus;
+    final ctx = primary?.context;
+    if (ctx == null) return false;
+    return ctx.widget is EditableText ||
+        ctx.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final snapshot = widget.snapshot;
+    final metrics = widget.metrics;
     final palette = AppPalette.of(context);
     final currentSection = ref.watch(currentSectionProvider);
     final rightSidebarOpen = ref.watch(rightSidebarOpenProvider);
@@ -85,8 +124,10 @@ class AppShell extends ConsumerWidget {
     final osTextScale = (media.textScaler.scale(14.0) / 14.0).clamp(0.8, 1.5);
     final fontScaleFactor =
         snapshot.settings.fontSize / AppConstants.defaultFontSize;
-    final combinedScaleFactor =
-        (osTextScale * fontScaleFactor).clamp(0.75, 1.85);
+    final combinedScaleFactor = (osTextScale * fontScaleFactor).clamp(
+      0.75,
+      1.85,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -100,250 +141,382 @@ class AppShell extends ConsumerWidget {
           isWideDesktop: isWideDesktop,
         );
 
-        return MediaQuery(
-          data: media.copyWith(
-            textScaler: TextScaler.linear(combinedScaleFactor),
-          ),
-          child: Scaffold(
-          appBar: _buildAppBar(
-            context,
-            ref,
-            palette,
-            isCompactHeader:
-                constraints.maxWidth < (860 * combinedScaleFactor.clamp(1.0, 1.5)),
-          ),
-          body: Column(
-            children: [
-              if (storageNotice != null)
-                MaterialBanner(
-                  backgroundColor: palette.warning.withValues(alpha: 0.16),
-                  content: Text(
-                    storageNotice,
-                    style: TextStyle(fontSize: 12.5, color: palette.textMain),
-                  ),
-                  leading: Icon(Icons.folder_off_outlined, color: palette.warning),
-                  actions: [
-                    TextButton(
-                      onPressed: () => showSettingsDialog(context),
-                      child: const Text('Ver ruta'),
-                    ),
-                    TextButton(
-                      onPressed: () => ref
-                          .read(storageNoticeDismissedProvider.notifier)
-                          .dismiss(),
-                      child: const Text('Ocultar'),
-                    ),
-                  ],
+        final effectiveZoom =
+            ref.watch(scheduleZoomOverrideProvider) ??
+            snapshot.settings.scheduleZoom;
+
+        return CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.keyP, control: true): () {
+              if (!_canTriggerShortcut(context)) return;
+              if (currentSection == AppSection.manage) {
+                ScheduleExportActions.exportCatalogReportPdf(
+                  context,
+                  ref,
+                  snapshot: snapshot,
+                );
+              } else {
+                ScheduleExportActions.exportSchedulePdf(
+                  context,
+                  ref,
+                  snapshot: snapshot,
+                  metrics: metrics,
+                );
+              }
+            },
+            const SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
+              if (!_canTriggerShortcut(context)) return;
+              BackupActions.exportBackup(context, ref);
+            },
+            const SingleActivator(LogicalKeyboardKey.keyZ, control: true): () {
+              if (!_canTriggerShortcut(context) || _isEditableTextFocused()) {
+                return;
+              }
+              ScheduleUndoHelper.restoreLastUndo(context, ref);
+            },
+            const SingleActivator(LogicalKeyboardKey.equal, control: true): () {
+              if (!_canTriggerShortcut(context)) return;
+              persistScheduleZoom(context, ref, effectiveZoom + 0.1);
+            },
+            const SingleActivator(
+              LogicalKeyboardKey.numpadAdd,
+              control: true,
+            ): () {
+              if (!_canTriggerShortcut(context)) return;
+              persistScheduleZoom(context, ref, effectiveZoom + 0.1);
+            },
+            const SingleActivator(LogicalKeyboardKey.minus, control: true): () {
+              if (!_canTriggerShortcut(context)) return;
+              persistScheduleZoom(context, ref, effectiveZoom - 0.1);
+            },
+            const SingleActivator(
+              LogicalKeyboardKey.numpadSubtract,
+              control: true,
+            ): () {
+              if (!_canTriggerShortcut(context)) return;
+              persistScheduleZoom(context, ref, effectiveZoom - 0.1);
+            },
+            const SingleActivator(
+              LogicalKeyboardKey.digit0,
+              control: true,
+            ): () {
+              if (!_canTriggerShortcut(context)) return;
+              persistScheduleZoom(
+                context,
+                ref,
+                AppConstants.defaultScheduleZoom,
+              );
+            },
+            const SingleActivator(LogicalKeyboardKey.keyF, control: true): () {
+              if (!_canTriggerShortcut(context)) return;
+              if (currentSection == AppSection.schedule && !rightSidebarOpen) {
+                ref.read(rightSidebarOpenProvider.notifier).setOpen(true);
+              }
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                ref.read(searchShortcutTriggerProvider.notifier).trigger();
+              });
+            },
+            const SingleActivator(
+              LogicalKeyboardKey.digit1,
+              control: true,
+            ): () {
+              if (!_canTriggerShortcut(context)) return;
+              _handleNavSelect(context, ref, AppSection.schedule);
+            },
+            const SingleActivator(
+              LogicalKeyboardKey.digit2,
+              control: true,
+            ): () {
+              if (!_canTriggerShortcut(context)) return;
+              _handleNavSelect(context, ref, AppSection.professors);
+            },
+            const SingleActivator(
+              LogicalKeyboardKey.digit3,
+              control: true,
+            ): () {
+              if (!_canTriggerShortcut(context)) return;
+              _handleNavSelect(context, ref, AppSection.manage);
+            },
+          },
+          child: Focus(
+            focusNode: _shortcutFocusNode,
+            autofocus: !widget.isIntroActive,
+            child: MediaQuery(
+              data: media.copyWith(
+                textScaler: TextScaler.linear(combinedScaleFactor),
+              ),
+              child: Scaffold(
+                appBar: _buildAppBar(
+                  context,
+                  ref,
+                  palette,
+                  isCompactHeader:
+                      constraints.maxWidth <
+                      (860 * combinedScaleFactor.clamp(1.0, 1.5)),
                 ),
-              Expanded(
-                child: Row(
+                body: Column(
                   children: [
-                    if (isWideDesktop)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: _DesktopLeftSidebar(
-                          currentSection: currentSection,
-                          metrics: metrics,
-                          isExpanded: leftExpanded,
-                          summaryPopoverOpen: summaryPopoverOpen,
-                          onToggleExpanded: () {
-                            final nextExpanded = !leftExpanded;
-                            if (nextExpanded && summaryPopoverOpen) {
-                              ref
-                                  .read(summaryPopoverOpenProvider.notifier)
-                                  .setOpen(false);
-                            }
-                            ref
-                                .read(leftSidebarExpandedProvider.notifier)
-                                .setExpanded(nextExpanded);
-                          },
-                          onToggleSummaryPopover: () => ref
-                              .read(summaryPopoverOpenProvider.notifier)
-                              .toggle(),
-                          onSelect: (section) =>
-                              _handleNavSelect(context, ref, section),
+                    if (storageNotice != null)
+                      MaterialBanner(
+                        backgroundColor: palette.warning.withValues(
+                          alpha: 0.16,
                         ),
-                      )
-                    else if (isMediumTablet)
-                      LayoutBuilder(
-                        builder: (railCtx, railConstraints) {
-                          final idx = _navItems.indexWhere(
-                            (item) => item.section == currentSection,
-                          );
-                          return SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: railConstraints.maxHeight,
-                              ),
-                              child: IntrinsicHeight(
-                                child: NavigationRail(
-                                  backgroundColor: palette.sidebarBg,
-                                  selectedIndex: idx < 0 ? 0 : idx,
-                                  labelType: NavigationRailLabelType.selected,
-                                  onDestinationSelected: (selectedIdx) =>
-                                      _handleNavSelect(
-                                    context,
-                                    ref,
-                                    _navItems[selectedIdx].section,
-                                  ),
-                                  destinations: _navItems
-                                      .map(
-                                        (item) => NavigationRailDestination(
-                                          icon: Icon(item.icon),
-                                          label: Text(item.label),
-                                        ),
-                                      )
-                                      .toList(growable: false),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                        content: Text(
+                          storageNotice,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: palette.textMain,
+                          ),
+                        ),
+                        leading: Icon(
+                          Icons.folder_off_outlined,
+                          color: palette.warning,
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => showSettingsDialog(context),
+                            child: const Text('Ver ruta'),
+                          ),
+                          TextButton(
+                            onPressed: () => ref
+                                .read(storageNoticeDismissedProvider.notifier)
+                                .dismiss(),
+                            child: const Text('Ocultar'),
+                          ),
+                        ],
                       ),
                     Expanded(
-                      child: Stack(
-                        fit: StackFit.expand,
+                      child: Row(
                         children: [
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 170),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, anim) => FadeTransition(
-                              opacity: anim,
-                              child: child,
+                          if (isWideDesktop)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: _DesktopLeftSidebar(
+                                currentSection: currentSection,
+                                metrics: metrics,
+                                isExpanded: leftExpanded,
+                                summaryPopoverOpen: summaryPopoverOpen,
+                                onToggleExpanded: () {
+                                  final nextExpanded = !leftExpanded;
+                                  if (nextExpanded && summaryPopoverOpen) {
+                                    ref
+                                        .read(
+                                          summaryPopoverOpenProvider.notifier,
+                                        )
+                                        .setOpen(false);
+                                  }
+                                  ref
+                                      .read(
+                                        leftSidebarExpandedProvider.notifier,
+                                      )
+                                      .setExpanded(nextExpanded);
+                                },
+                                onToggleSummaryPopover: () => ref
+                                    .read(summaryPopoverOpenProvider.notifier)
+                                    .toggle(),
+                                onSelect: (section) =>
+                                    _handleNavSelect(context, ref, section),
+                              ),
+                            )
+                          else if (isMediumTablet)
+                            LayoutBuilder(
+                              builder: (railCtx, railConstraints) {
+                                final idx = AppShell._navItems.indexWhere(
+                                  (item) => item.section == currentSection,
+                                );
+                                return SingleChildScrollView(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: railConstraints.maxHeight,
+                                    ),
+                                    child: IntrinsicHeight(
+                                      child: NavigationRail(
+                                        backgroundColor: palette.sidebarBg,
+                                        selectedIndex: idx < 0 ? 0 : idx,
+                                        labelType:
+                                            NavigationRailLabelType.selected,
+                                        onDestinationSelected: (selectedIdx) =>
+                                            _handleNavSelect(
+                                              context,
+                                              ref,
+                                              AppShell
+                                                  ._navItems[selectedIdx]
+                                                  .section,
+                                            ),
+                                        destinations: AppShell._navItems
+                                            .map(
+                                              (item) =>
+                                                  NavigationRailDestination(
+                                                    icon: Icon(item.icon),
+                                                    label: Text(item.label),
+                                                  ),
+                                            )
+                                            .toList(growable: false),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
-                            child: KeyedSubtree(
-                              key: ValueKey(currentSection),
-                              child: bodyContent,
+                          Expanded(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 170),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, anim) =>
+                                      FadeTransition(
+                                        opacity: anim,
+                                        child: child,
+                                      ),
+                                  child: KeyedSubtree(
+                                    key: ValueKey(currentSection),
+                                    child: bodyContent,
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 12,
+                                  bottom: 12,
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 200),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    transitionBuilder: (child, anim) =>
+                                        FadeTransition(
+                                          opacity: anim,
+                                          child: ScaleTransition(
+                                            scale: Tween<double>(
+                                              begin: 0.94,
+                                              end: 1.0,
+                                            ).animate(anim),
+                                            alignment: Alignment.bottomLeft,
+                                            child: child,
+                                          ),
+                                        ),
+                                    child:
+                                        (isWideDesktop &&
+                                            !leftExpanded &&
+                                            summaryPopoverOpen)
+                                        ? Material(
+                                            key: const ValueKey(
+                                              'floating_summary_card',
+                                            ),
+                                            elevation: 10,
+                                            shadowColor: Colors.black
+                                                .withValues(alpha: 0.35),
+                                            color: palette.bgCard,
+                                            clipBehavior: Clip.antiAlias,
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            child: SizedBox(
+                                              width: 260,
+                                              child: ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxHeight:
+                                                      (constraints.maxHeight -
+                                                              88)
+                                                          .clamp(120.0, 420.0),
+                                                ),
+                                                child: SingleChildScrollView(
+                                                  child: ResumenCargaCard(
+                                                    metrics: metrics,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Positioned(
-                            left: 12,
-                            bottom: 12,
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 200),
+                          if (isWideDesktop)
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
                               switchInCurve: Curves.easeOutCubic,
                               switchOutCurve: Curves.easeInCubic,
-                              transitionBuilder: (child, anim) => FadeTransition(
-                                opacity: anim,
-                                child: ScaleTransition(
-                                  scale: Tween<double>(begin: 0.94, end: 1.0)
-                                      .animate(anim),
-                                  alignment: Alignment.bottomLeft,
-                                  child: child,
-                                ),
-                              ),
-                              child: (isWideDesktop &&
-                                      !leftExpanded &&
-                                      summaryPopoverOpen)
-                                  ? Material(
+                              transitionBuilder: (child, anim) =>
+                                  FadeTransition(
+                                    opacity: anim,
+                                    child: SizeTransition(
+                                      sizeFactor: anim,
+                                      axis: Axis.horizontal,
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: child,
+                                    ),
+                                  ),
+                              child:
+                                  (currentSection == AppSection.schedule &&
+                                      rightSidebarOpen)
+                                  ? Padding(
                                       key: const ValueKey(
-                                        'floating_summary_card',
+                                        'right_sidebar_panel',
                                       ),
-                                      elevation: 10,
-                                      shadowColor:
-                                          Colors.black.withValues(alpha: 0.35),
-                                      color: palette.bgCard,
-                                      clipBehavior: Clip.antiAlias,
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: SizedBox(
-                                        width: 260,
-                                        child: ConstrainedBox(
-                                          constraints: BoxConstraints(
-                                            maxHeight:
-                                                (constraints.maxHeight - 88)
-                                                    .clamp(120.0, 420.0),
-                                          ),
-                                          child: SingleChildScrollView(
-                                            child: ResumenCargaCard(
-                                              metrics: metrics,
-                                            ),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
+                                      child: UnconstrainedBox(
+                                        constrainedAxis: Axis.vertical,
+                                        alignment: Alignment.centerLeft,
+                                        clipBehavior: Clip.hardEdge,
+                                        child: SizedBox(
+                                          width: 295,
+                                          child: MateriasGruposPanel(
+                                            snapshot: snapshot,
+                                            onClose: () => ref
+                                                .read(
+                                                  rightSidebarOpenProvider
+                                                      .notifier,
+                                                )
+                                                .setOpen(false),
                                           ),
                                         ),
                                       ),
                                     )
                                   : const SizedBox.shrink(),
                             ),
-                          ),
                         ],
                       ),
                     ),
-                    if (isWideDesktop)
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, anim) => FadeTransition(
-                          opacity: anim,
-                          child: SizeTransition(
-                            sizeFactor: anim,
-                            axis: Axis.horizontal,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: child,
-                          ),
-                        ),
-                        child: (currentSection == AppSection.schedule &&
-                                rightSidebarOpen)
-                            ? Padding(
-                                key: const ValueKey('right_sidebar_panel'),
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 6),
-                                child: UnconstrainedBox(
-                                  constrainedAxis: Axis.vertical,
-                                  alignment: Alignment.centerLeft,
-                                  clipBehavior: Clip.hardEdge,
-                                  child: SizedBox(
-                                    width: 295,
-                                    child: MateriasGruposPanel(
-                                      snapshot: snapshot,
-                                      onClose: () => ref
-                                          .read(
-                                            rightSidebarOpenProvider.notifier,
-                                          )
-                                          .setOpen(false),
-                                    ),
-                                  ),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
                   ],
                 ),
+                bottomNavigationBar: isMobile
+                    ? NavigationBar(
+                        selectedIndex: currentSection == AppSection.professors
+                            ? 1
+                            : (currentSection == AppSection.manage ? 2 : 0),
+                        onDestinationSelected: (idx) {
+                          const mobileSections = <AppSection>[
+                            AppSection.schedule,
+                            AppSection.professors,
+                            AppSection.manage,
+                          ];
+                          _handleNavSelect(context, ref, mobileSections[idx]);
+                        },
+                        destinations: const [
+                          NavigationDestination(
+                            icon: Icon(Icons.calendar_month_outlined),
+                            label: 'Horario',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.star_outline_rounded),
+                            label: 'Profes',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.library_books_outlined),
+                            label: 'Materias',
+                          ),
+                        ],
+                      )
+                    : null,
               ),
-            ],
+            ),
           ),
-          bottomNavigationBar: isMobile
-              ? NavigationBar(
-                  selectedIndex: _navItems.indexWhere(
-                    (item) => item.section == currentSection,
-                  ),
-                  onDestinationSelected: (idx) =>
-                      _handleNavSelect(context, ref, _navItems[idx].section),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.calendar_month_outlined),
-                      label: 'Horario',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.star_outline_rounded),
-                      label: 'Profes',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.library_books_outlined),
-                      label: 'Materias',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.tune_rounded),
-                      label: 'Ajustes',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.info_outline_rounded),
-                      label: 'Acerca',
-                    ),
-                  ],
-                )
-              : null,
-        ),
         );
       },
     );
@@ -355,7 +528,7 @@ class AppShell extends ConsumerWidget {
     AppPalette palette, {
     required bool isCompactHeader,
   }) {
-    final isDark = snapshot.settings.theme == 'dark';
+    final isDark = widget.snapshot.settings.theme == 'dark';
 
     return AppBar(
       titleSpacing: 16,
@@ -440,6 +613,8 @@ class AppShell extends ConsumerWidget {
                 BackupActions.importBackup(context, ref);
               } else if (action == 'export') {
                 BackupActions.exportBackup(context, ref);
+              } else if (action == 'clear') {
+                BackupActions.clearAll(context, ref);
               }
             },
             itemBuilder: (_) => const [
@@ -467,6 +642,21 @@ class AppShell extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         'Guardar Copia (.json)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'clear',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_sweep_outlined, size: 17),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Limpiar todo (En blanco)',
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -510,7 +700,12 @@ class AppShell extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
-        ] else
+        ] else ...[
+          IconButton(
+            tooltip: 'Configuracion',
+            onPressed: () => showSettingsDialog(context),
+            icon: const Icon(Icons.tune_rounded),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Opciones de respaldo',
             onSelected: (action) {
@@ -520,6 +715,8 @@ class AppShell extends ConsumerWidget {
                 BackupActions.exportBackup(context, ref);
               } else if (action == 'reset') {
                 BackupActions.resetToSeed(context, ref);
+              } else if (action == 'clear') {
+                BackupActions.clearAll(context, ref);
               }
             },
             itemBuilder: (_) => const [
@@ -531,12 +728,14 @@ class AppShell extends ConsumerWidget {
                 value: 'export',
                 child: Text('Guardar Copia (.json)'),
               ),
+              PopupMenuItem(value: 'reset', child: Text('Restablecer ejemplo')),
               PopupMenuItem(
-                value: 'reset',
-                child: Text('Restablecer ejemplo'),
+                value: 'clear',
+                child: Text('Limpiar todo (En blanco)'),
               ),
             ],
           ),
+        ],
       ],
     );
   }
@@ -548,18 +747,16 @@ class AppShell extends ConsumerWidget {
     switch (currentSection) {
       case AppSection.schedule:
         return ScheduleScreen(
-          snapshot: snapshot,
-          metrics: metrics,
+          snapshot: widget.snapshot,
+          metrics: widget.metrics,
           isWideDesktop: isWideDesktop,
         );
       case AppSection.professors:
-        return ProfessorsScreen(snapshot: snapshot);
+        return ProfessorsScreen(snapshot: widget.snapshot);
       case AppSection.manage:
-        return ManageSubjectsScreen(snapshot: snapshot);
+        return ManageSubjectsScreen(snapshot: widget.snapshot);
       case AppSection.settings:
-        return SettingsScreen(snapshot: snapshot);
-      case AppSection.about:
-        return const AboutScreen();
+        return SettingsScreen(snapshot: widget.snapshot);
     }
   }
 }
@@ -698,10 +895,8 @@ class _DesktopLeftSidebar extends StatelessWidget {
                     duration: const Duration(milliseconds: 180),
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: child,
-                    ),
+                    transitionBuilder: (child, anim) =>
+                        FadeTransition(opacity: anim, child: child),
                     child: showExpanded
                         ? UnconstrainedBox(
                             key: const ValueKey('expanded_summary'),
@@ -712,11 +907,8 @@ class _DesktopLeftSidebar extends StatelessWidget {
                               width: 275,
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
-                                  maxHeight:
-                                      (constraints.maxHeight * 0.48).clamp(
-                                    110.0,
-                                    360.0,
-                                  ),
+                                  maxHeight: (constraints.maxHeight * 0.48)
+                                      .clamp(110.0, 360.0),
                                 ),
                                 child: SingleChildScrollView(
                                   padding: const EdgeInsets.all(12),
@@ -778,9 +970,7 @@ class _SidebarIconBoxButton extends StatelessWidget {
           height: 48,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            border: selected
-                ? Border.all(color: palette.borderLight)
-                : null,
+            border: selected ? Border.all(color: palette.borderLight) : null,
           ),
           alignment: Alignment.center,
           child: Icon(
@@ -832,9 +1022,7 @@ class _SidebarSummaryToggleButton extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Icon(
-                active
-                    ? Icons.analytics_rounded
-                    : Icons.analytics_outlined,
+                active ? Icons.analytics_rounded : Icons.analytics_outlined,
                 size: 24,
                 color: active ? palette.accentPrimary : palette.sidebarText,
               ),

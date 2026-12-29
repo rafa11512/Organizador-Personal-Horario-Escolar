@@ -9,10 +9,36 @@ import 'package:horario_escolar/domain/services/schedule_calculator.dart';
 import 'package:horario_escolar/domain/services/timetable_layout_engine.dart';
 import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
+import 'package:horario_escolar/presentation/screens/manage_subjects_screen.dart';
+import 'package:horario_escolar/presentation/widgets/draft_comparison_dialog.dart';
 import 'package:horario_escolar/presentation/widgets/materias_grupos_panel.dart';
 import 'package:horario_escolar/presentation/widgets/resumen_carga_card.dart';
 import 'package:horario_escolar/presentation/widgets/schedule_export_actions.dart';
 import 'package:horario_escolar/presentation/widgets/schedule_slot_block_card.dart';
+import 'package:horario_escolar/presentation/widgets/schedule_undo_helper.dart';
+
+/// Normaliza y persiste el zoom del horario en SQLite con actualizacion optimista.
+Future<void> persistScheduleZoom(
+  BuildContext context,
+  WidgetRef ref,
+  double nextZoom,
+) async {
+  final normalized =
+      (nextZoom.clamp(
+                AppConstants.minScheduleZoom,
+                AppConstants.maxScheduleZoom,
+              ) *
+              10)
+          .round() /
+      10.0;
+  ref.read(scheduleZoomOverrideProvider.notifier).setPending(normalized);
+  final repo = await ref.read(scheduleRepositoryProvider.future);
+  await repo.updateSettings(scheduleZoom: normalized);
+  if (!context.mounted) return;
+  if (ref.read(scheduleZoomOverrideProvider) == normalized) {
+    ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
+  }
+}
 
 /// Pantalla principal del visualizador semanal de horario y gestor de borradores.
 class ScheduleScreen extends ConsumerWidget {
@@ -34,6 +60,9 @@ class ScheduleScreen extends ConsumerWidget {
     final zoom = pendingZoom ?? snapshot.settings.scheduleZoom;
     final mobileDayMode = ref.watch(mobileDayViewModeProvider);
     final highlightGapHours = ref.watch(highlightGapHoursProvider);
+    final hoveredGroupId = isWideDesktop
+        ? ref.watch(hoveredPreviewGroupIdProvider)
+        : null;
     final activeDays = snapshot.settings.activeDays.isEmpty
         ? AppConstants.defaultActiveDays
         : snapshot.settings.activeDays;
@@ -45,6 +74,10 @@ class ScheduleScreen extends ConsumerWidget {
     final selectedEntries = ScheduleCalculator.getSelectedGroups(
       snapshot,
     ).map((e) => (subject: e.subject, group: e.group)).toList(growable: false);
+    final hoveredPreviewEntry = _resolveHoveredPreviewEntry(
+      snapshot: snapshot,
+      hoveredGroupId: hoveredGroupId,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -99,6 +132,12 @@ class ScheduleScreen extends ConsumerWidget {
                       highlightGaps: highlightGapHours,
                       onTapSlot: (placed) =>
                           _showSlotDetailDialog(context, ref, placed),
+                      onLongPressSlot: (placed) =>
+                          _showMobileSlotQuickActionsSheet(
+                            context,
+                            ref,
+                            placed,
+                          ),
                     ),
                   )
                 : _WeeklyTimetableGrid(
@@ -107,6 +146,9 @@ class ScheduleScreen extends ConsumerWidget {
                     collidingGroupIds: metrics.collidingGroupIds,
                     zoom: zoom,
                     highlightGaps: highlightGapHours,
+                    hoveredPreviewEntry: hoveredPreviewEntry,
+                    onZoomCommitted: (nextZoom) =>
+                        persistScheduleZoom(context, ref, nextZoom),
                     onTapSlot: (placed) =>
                         _showSlotDetailDialog(context, ref, placed),
                   ),
@@ -161,6 +203,342 @@ class ScheduleScreen extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+
+  ({SubjectModel subject, SubjectGroupModel group})?
+  _resolveHoveredPreviewEntry({
+    required ScheduleSnapshot snapshot,
+    required String? hoveredGroupId,
+  }) {
+    if (hoveredGroupId == null ||
+        snapshot.selectedGroupIds.contains(hoveredGroupId)) {
+      return null;
+    }
+    for (final subject in snapshot.subjects) {
+      for (final group in subject.groups) {
+        if (group.id == hoveredGroupId) {
+          return (subject: subject, group: group);
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> _removeGroupWithUndo(
+    BuildContext context,
+    WidgetRef ref,
+    PlacedScheduleSlot placed,
+  ) {
+    return ScheduleUndoHelper.runDestructiveWithUndo(
+      context: context,
+      ref: ref,
+      undoLabel:
+          'quitar ${placed.subject.name} (Gpo ${placed.group.groupCode})',
+      successMessage:
+          'Grupo ${placed.group.groupCode} de ${placed.subject.name} quitado del horario.',
+      action: (repo) async {
+        await repo.toggleGroupInActiveDraft(placed.group.id);
+        return true;
+      },
+    );
+  }
+
+  Future<void> _showMobileSlotQuickActionsSheet(
+    BuildContext context,
+    WidgetRef ref,
+    PlacedScheduleSlot placed,
+  ) {
+    final palette = AppPalette.of(context);
+    final subjectColor = parseHexColor(placed.subject.colorHex);
+    final startStr = TimeUtils.formatMinutesToTime(placed.slot.startMinutes);
+    final endStr = TimeUtils.formatMinutesToTime(placed.slot.endMinutes);
+
+    return showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: subjectColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          placed.subject.name,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textMain,
+                          ),
+                        ),
+                        Text(
+                          'Grupo ${placed.group.groupCode} | ${placed.slot.day} $startStr-$endStr',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Divider(height: 1, color: palette.borderColor),
+              ListTile(
+                leading: Icon(
+                  Icons.swap_horiz_rounded,
+                  color: palette.accentPrimary,
+                ),
+                title: const Text('Cambiar de grupo'),
+                subtitle: Text(
+                  '${placed.subject.groups.length} grupos disponibles en esta materia',
+                ),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _showQuickGroupSwitcherSheet(
+                    context,
+                    ref,
+                    placed.subject,
+                    placed.group,
+                  );
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.edit_outlined, color: palette.textMain),
+                title: const Text('Editar grupo'),
+                subtitle: const Text('Modificar horario, aula o docente'),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  showGroupEditorDialog(
+                    context,
+                    ref,
+                    subjectId: placed.subject.id,
+                    existing: placed.group,
+                  );
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.visibility_off_outlined,
+                  color: palette.danger,
+                ),
+                title: Text(
+                  'Quitar del horario',
+                  style: TextStyle(color: palette.danger),
+                ),
+                onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  _removeGroupWithUndo(context, ref, placed);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showQuickGroupSwitcherSheet(
+    BuildContext context,
+    WidgetRef ref,
+    SubjectModel subject,
+    SubjectGroupModel currentGroup,
+  ) {
+    final palette = AppPalette.of(context);
+    final selectedOtherEntries = ScheduleCalculator.getSelectedGroups(
+      snapshot,
+    ).where((e) => e.group.id != currentGroup.id).toList(growable: false);
+
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetCtx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.65,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Cambiar grupo - ${subject.name}',
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textMain,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Selecciona otro grupo para reemplazar al Grupo ${currentGroup.groupCode}.',
+                  style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: subject.groups.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final candidate = subject.groups[idx];
+                      final isCurrent = candidate.id == currentGroup.id;
+                      final wouldCollide =
+                          !isCurrent &&
+                          candidate.schedule.any((cSlot) {
+                            return selectedOtherEntries.any((entry) {
+                              return entry.group.schedule.any(
+                                (oSlot) =>
+                                    oSlot.day == cSlot.day &&
+                                    TimeUtils.slotsOverlap(
+                                      cSlot.startMinutes,
+                                      cSlot.endMinutes,
+                                      oSlot.startMinutes,
+                                      oSlot.endMinutes,
+                                    ),
+                              );
+                            });
+                          });
+                      final scheduleText = candidate.schedule.isEmpty
+                          ? 'Sin horario'
+                          : candidate.schedule
+                                .map(
+                                  (s) =>
+                                      '${s.day} ${TimeUtils.formatMinutesToTime(s.startMinutes)}-${TimeUtils.formatMinutesToTime(s.endMinutes)}',
+                                )
+                                .join(' | ');
+
+                      return Material(
+                        color: isCurrent
+                            ? palette.accentLight
+                            : palette.bgSecondary,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: isCurrent
+                              ? null
+                              : () async {
+                                  final draftId = snapshot.activeDraft?.id;
+                                  Navigator.of(sheetCtx).pop();
+                                  if (draftId == null) return;
+                                  final nextIds = <String>[
+                                    for (final id in snapshot.selectedGroupIds)
+                                      if (id != currentGroup.id) id,
+                                    candidate.id,
+                                  ];
+                                  final repo = await ref.read(
+                                    scheduleRepositoryProvider.future,
+                                  );
+                                  await repo.setSelectedGroupsForDraft(
+                                    draftId: draftId,
+                                    groupIds: nextIds,
+                                  );
+                                },
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isCurrent
+                                    ? palette.accentPrimary
+                                    : (wouldCollide
+                                          ? palette.dangerBorder
+                                          : palette.borderColor),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Grupo ${candidate.groupCode}'
+                                        '${candidate.professor.isNotEmpty ? " - ${candidate.professor}" : ""}',
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: palette.textMain,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        scheduleText,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: palette.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                if (isCurrent)
+                                  Text(
+                                    'Actual',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.accentPrimary,
+                                    ),
+                                  )
+                                else if (wouldCollide)
+                                  Text(
+                                    'Empalme',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: palette.danger,
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.arrow_forward_ios_rounded,
+                                    size: 14,
+                                    color: palette.textMuted,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(sheetCtx).pop(),
+                    child: const Text('Cerrar'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -257,12 +635,37 @@ class ScheduleScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (placed.subject.groups.length > 1)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.of(dialogCtx).pop();
+                _showQuickGroupSwitcherSheet(
+                  context,
+                  ref,
+                  placed.subject,
+                  placed.group,
+                );
+              },
+              icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+              label: const Text('Cambiar grupo'),
+            ),
           TextButton.icon(
-            onPressed: () async {
-              final repoFuture = ref.read(scheduleRepositoryProvider.future);
+            onPressed: () {
               Navigator.of(dialogCtx).pop();
-              final repo = await repoFuture;
-              await repo.toggleGroupInActiveDraft(placed.group.id);
+              showGroupEditorDialog(
+                context,
+                ref,
+                subjectId: placed.subject.id,
+                existing: placed.group,
+              );
+            },
+            icon: const Icon(Icons.edit_outlined, size: 17),
+            label: const Text('Editar'),
+          ),
+          TextButton.icon(
+            onPressed: () {
+              Navigator.of(dialogCtx).pop();
+              _removeGroupWithUndo(context, ref, placed);
             },
             icon: const Icon(Icons.visibility_off_outlined, size: 18),
             label: const Text('Quitar del horario'),
@@ -387,7 +790,7 @@ class _ScheduleToolbar extends ConsumerWidget {
                       _renameDraftDialog(context, ref, activeDraft),
                   icon: const Icon(Icons.edit_outlined, size: 17),
                 ),
-                if (snapshot.drafts.length > 1)
+                if (snapshot.drafts.length > 1) ...[
                   IconButton.outlined(
                     tooltip: 'Eliminar borrador',
                     visualDensity: VisualDensity.compact,
@@ -399,6 +802,16 @@ class _ScheduleToolbar extends ConsumerWidget {
                       color: palette.danger,
                     ),
                   ),
+                  if (!isCompactScreen)
+                    OutlinedButton.icon(
+                      onPressed: () => showDraftComparisonDialog(
+                        context,
+                        snapshot: snapshot,
+                      ),
+                      icon: const Icon(Icons.compare_arrows_rounded, size: 17),
+                      label: const Text('Comparar'),
+                    ),
+                ],
               ],
             ],
           ),
@@ -439,11 +852,12 @@ class _ScheduleToolbar extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        tooltip: 'Alejar',
+                        tooltip: 'Alejar (Ctrl+-)',
                         visualDensity: VisualDensity.compact,
                         onPressed: zoom <= AppConstants.minScheduleZoom
                             ? null
-                            : () => _persistZoom(context, ref, zoom - 0.1),
+                            : () =>
+                                  persistScheduleZoom(context, ref, zoom - 0.1),
                         icon: const Icon(Icons.zoom_out, size: 18),
                       ),
                       Material(
@@ -451,7 +865,7 @@ class _ScheduleToolbar extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(6),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                          onTap: () => _persistZoom(
+                          onTap: () => persistScheduleZoom(
                             context,
                             ref,
                             AppConstants.defaultScheduleZoom,
@@ -473,11 +887,12 @@ class _ScheduleToolbar extends ConsumerWidget {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Acercar',
+                        tooltip: 'Acercar (Ctrl++)',
                         visualDensity: VisualDensity.compact,
                         onPressed: zoom >= AppConstants.maxScheduleZoom
                             ? null
-                            : () => _persistZoom(context, ref, zoom + 0.1),
+                            : () =>
+                                  persistScheduleZoom(context, ref, zoom + 0.1),
                         icon: const Icon(Icons.zoom_in, size: 18),
                       ),
                     ],
@@ -599,28 +1014,6 @@ class _ScheduleToolbar extends ConsumerWidget {
     );
   }
 
-  Future<void> _persistZoom(
-    BuildContext context,
-    WidgetRef ref,
-    double nextZoom,
-  ) async {
-    final normalized =
-        (nextZoom.clamp(
-                  AppConstants.minScheduleZoom,
-                  AppConstants.maxScheduleZoom,
-                ) *
-                10)
-            .round() /
-        10.0;
-    ref.read(scheduleZoomOverrideProvider.notifier).setPending(normalized);
-    final repo = await ref.read(scheduleRepositoryProvider.future);
-    await repo.updateSettings(scheduleZoom: normalized);
-    if (!context.mounted) return;
-    if (ref.read(scheduleZoomOverrideProvider) == normalized) {
-      ref.read(scheduleZoomOverrideProvider.notifier).setPending(null);
-    }
-  }
-
   Future<void> _createDraftDialog(BuildContext context, WidgetRef ref) async {
     final result = await showDialog<({String name, bool copyCurrent})>(
       context: context,
@@ -673,8 +1066,13 @@ class _ScheduleToolbar extends ConsumerWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    final repo = await ref.read(scheduleRepositoryProvider.future);
-    await repo.deleteDraft(draft.id);
+    await ScheduleUndoHelper.runDestructiveWithUndo(
+      context: context,
+      ref: ref,
+      undoLabel: 'eliminacion del borrador "${draft.name}"',
+      successMessage: 'Borrador "${draft.name}" eliminado.',
+      action: (repo) => repo.deleteDraft(draft.id),
+    );
   }
 }
 
@@ -719,6 +1117,7 @@ class _SingleDayTimelineView extends StatelessWidget {
     required this.collidingGroupIds,
     required this.highlightGaps,
     required this.onTapSlot,
+    this.onLongPressSlot,
   });
 
   final String day;
@@ -727,6 +1126,7 @@ class _SingleDayTimelineView extends StatelessWidget {
   final Set<String> collidingGroupIds;
   final bool highlightGaps;
   final ValueChanged<PlacedScheduleSlot> onTapSlot;
+  final ValueChanged<PlacedScheduleSlot>? onLongPressSlot;
 
   @override
   Widget build(BuildContext context) {
@@ -828,6 +1228,9 @@ class _SingleDayTimelineView extends StatelessWidget {
         return InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => onTapSlot(placed),
+          onLongPress: onLongPressSlot != null
+              ? () => onLongPressSlot!(placed)
+              : null,
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -882,10 +1285,24 @@ class _SingleDayTimelineView extends StatelessWidget {
                   ),
                 ),
                 if (placed.hasCollision)
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    color: palette.danger,
-                    size: 22,
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      color: palette.danger,
+                      size: 22,
+                    ),
+                  ),
+                if (onLongPressSlot != null)
+                  IconButton(
+                    tooltip: 'Acciones rapidas (o manten pulsado)',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => onLongPressSlot!(placed),
+                    icon: Icon(
+                      Icons.more_vert_rounded,
+                      color: palette.textMuted,
+                      size: 20,
+                    ),
                   ),
               ],
             ),
@@ -998,6 +1415,8 @@ class _WeeklyTimetableGrid extends StatefulWidget {
     required this.zoom,
     required this.highlightGaps,
     required this.onTapSlot,
+    this.hoveredPreviewEntry,
+    this.onZoomCommitted,
   });
 
   final ScheduleSnapshot snapshot;
@@ -1006,6 +1425,8 @@ class _WeeklyTimetableGrid extends StatefulWidget {
   final double zoom;
   final bool highlightGaps;
   final ValueChanged<PlacedScheduleSlot> onTapSlot;
+  final ({SubjectModel subject, SubjectGroupModel group})? hoveredPreviewEntry;
+  final ValueChanged<double>? onZoomCommitted;
 
   @override
   State<_WeeklyTimetableGrid> createState() => _WeeklyTimetableGridState();
@@ -1013,10 +1434,65 @@ class _WeeklyTimetableGrid extends StatefulWidget {
 
 class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
   String? _hoveredDay;
+  final Map<int, Offset> _activePointers = <int, Offset>{};
+  double? _pinchStartDistance;
+  double? _pinchStartZoom;
+  double? _pinchZoom;
+
+  void _handlePointerDown(PointerDownEvent event) {
+    _activePointers[event.pointer] = event.position;
+    if (_activePointers.length == 2) {
+      final pts = _activePointers.values.toList(growable: false);
+      final dist = (pts[0] - pts[1]).distance;
+      if (dist > 10) {
+        setState(() {
+          _pinchStartDistance = dist;
+          _pinchStartZoom = _pinchZoom ?? widget.zoom;
+        });
+      }
+    }
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (!_activePointers.containsKey(event.pointer)) return;
+    _activePointers[event.pointer] = event.position;
+    if (_activePointers.length >= 2 &&
+        _pinchStartDistance != null &&
+        _pinchStartZoom != null &&
+        _pinchStartDistance! > 10) {
+      final pts = _activePointers.values.toList(growable: false);
+      final dist = (pts[0] - pts[1]).distance;
+      final ratio = dist / _pinchStartDistance!;
+      final nextZoom = (_pinchStartZoom! * ratio).clamp(
+        AppConstants.minScheduleZoom,
+        AppConstants.maxScheduleZoom,
+      );
+      if ((nextZoom - (_pinchZoom ?? widget.zoom)).abs() >= 0.01) {
+        setState(() => _pinchZoom = nextZoom);
+      }
+    }
+  }
+
+  void _handlePointerUpOrCancel(int pointerId) {
+    _activePointers.remove(pointerId);
+    if (_activePointers.length < 2 && _pinchStartDistance != null) {
+      final committed = _pinchZoom;
+      setState(() {
+        _pinchStartDistance = null;
+        _pinchStartZoom = null;
+        _pinchZoom = null;
+      });
+      if (committed != null) {
+        widget.onZoomCommitted?.call(committed);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final effectiveZoom = _pinchZoom ?? widget.zoom;
+    final isPinching = _activePointers.length >= 2;
     final activeDays = widget.snapshot.settings.activeDays.isEmpty
         ? AppConstants.defaultActiveDays
         : widget.snapshot.settings.activeDays;
@@ -1034,7 +1510,7 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
     final totalHours = (endHour - startHour) + 1;
     // Calibracion: el 100% mostrado reproduce el 90% visual anterior.
     final calibratedZoom =
-        widget.zoom * AppConstants.scheduleZoomVisualBaseline;
+        effectiveZoom * AppConstants.scheduleZoomVisualBaseline;
     final hourHeight = 64.0 * calibratedZoom;
     final timeColWidth = 64.0 * calibratedZoom.clamp(0.76, 1.2);
     const headerHeight = 42.0;
@@ -1055,228 +1531,278 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
         final totalGridWidth = timeColWidth + dayWidth * activeDays.length;
         final bodyHeight = totalHours * hourHeight;
 
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: totalGridWidth,
-            height: constraints.maxHeight,
-            child: Column(
-              children: [
-                // Cabecera fija de dias
-                Container(
-                  height: headerHeight,
-                  decoration: BoxDecoration(
-                    color: palette.timetableHeaderBg,
-                    border: Border(
-                      bottom: BorderSide(
-                        color: palette.timetableHeaderBorder,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                  child: Row(
+        return Listener(
+          onPointerDown: _handlePointerDown,
+          onPointerMove: _handlePointerMove,
+          onPointerUp: (e) => _handlePointerUpOrCancel(e.pointer),
+          onPointerCancel: (e) => _handlePointerUpOrCancel(e.pointer),
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: isPinching
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                child: SizedBox(
+                  width: totalGridWidth,
+                  height: constraints.maxHeight,
+                  child: Column(
                     children: [
-                      SizedBox(
-                        width: timeColWidth,
-                        child: Center(
-                          child: Text(
-                            'Hora',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: palette.timetableHeaderText,
+                      // Cabecera fija de dias
+                      Container(
+                        height: headerHeight,
+                        decoration: BoxDecoration(
+                          color: palette.timetableHeaderBg,
+                          border: Border(
+                            bottom: BorderSide(
+                              color: palette.timetableHeaderBorder,
+                              width: 1.5,
                             ),
                           ),
                         ),
-                      ),
-                      for (final day in activeDays)
-                        Builder(
-                          builder: (_) {
-                            final isToday = day == todayDay;
-                            final isHovered = day == _hoveredDay;
-                            return Container(
-                              width: dayWidth,
-                              decoration: BoxDecoration(
-                                color: isHovered
-                                    ? palette.accentPrimary.withValues(
-                                        alpha: 0.12,
-                                      )
-                                    : (isToday
-                                          ? palette.accentPrimary.withValues(
-                                              alpha: 0.07,
-                                            )
-                                          : null),
-                                border: Border(
-                                  left: BorderSide(
-                                    color: palette.timetableHeaderBorder,
-                                  ),
-                                  bottom: (isToday || isHovered)
-                                      ? BorderSide(
-                                          color: palette.accentPrimary,
-                                          width: isToday ? 2.0 : 1.5,
-                                        )
-                                      : BorderSide.none,
-                                ),
-                              ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: timeColWidth,
                               child: Center(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      day,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: (isToday || isHovered)
-                                            ? palette.accentPrimary
-                                            : palette.timetableHeaderText,
-                                      ),
-                                    ),
-                                    if (isToday && dayWidth >= 78) ...[
-                                      const SizedBox(width: 5),
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          color: palette.accentPrimary,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-                // Cuerpo desplazable verticalmente
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: SizedBox(
-                      height: bodyHeight,
-                      child: Stack(
-                        children: [
-                          if (gridStyle == 'dots')
-                            Positioned.fill(
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: DotGridPainter(
-                                    dotColor: palette.borderLight.withValues(
-                                      alpha: 0.65,
-                                    ),
+                                child: Text(
+                                  'Hora',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.timetableHeaderText,
                                   ),
                                 ),
                               ),
                             ),
-                          // Lineas horizontales de hora, guias de media hora y etiquetas
-                          for (var h = 0; h < totalHours; h++) ...[
-                            Positioned(
-                              top: h * hourHeight,
-                              left: 0,
-                              right: 0,
-                              height: hourHeight,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  border: Border(
-                                    bottom: BorderSide(
-                                      color: gridStyle == 'dots'
-                                          ? palette.borderColor.withValues(
-                                              alpha: 0.16,
+                            for (final day in activeDays)
+                              Builder(
+                                builder: (_) {
+                                  final isToday = day == todayDay;
+                                  final isHovered = day == _hoveredDay;
+                                  return Container(
+                                    width: dayWidth,
+                                    decoration: BoxDecoration(
+                                      color: isHovered
+                                          ? palette.accentPrimary.withValues(
+                                              alpha: 0.12,
                                             )
-                                          : palette.borderColor,
+                                          : (isToday
+                                                ? palette.accentPrimary
+                                                      .withValues(alpha: 0.07)
+                                                : null),
+                                      border: Border(
+                                        left: BorderSide(
+                                          color: palette.timetableHeaderBorder,
+                                        ),
+                                        bottom: (isToday || isHovered)
+                                            ? BorderSide(
+                                                color: palette.accentPrimary,
+                                                width: isToday ? 2.0 : 1.5,
+                                              )
+                                            : BorderSide.none,
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            day,
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: (isToday || isHovered)
+                                                  ? palette.accentPrimary
+                                                  : palette.timetableHeaderText,
+                                            ),
+                                          ),
+                                          if (isToday && dayWidth >= 78) ...[
+                                            const SizedBox(width: 5),
+                                            Container(
+                                              width: 6,
+                                              height: 6,
+                                              decoration: BoxDecoration(
+                                                color: palette.accentPrimary,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                      // Cuerpo desplazable verticalmente
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: isPinching
+                              ? const NeverScrollableScrollPhysics()
+                              : null,
+                          child: SizedBox(
+                            height: bodyHeight,
+                            child: Stack(
+                              children: [
+                                if (gridStyle == 'dots')
+                                  Positioned.fill(
+                                    child: RepaintBoundary(
+                                      child: CustomPaint(
+                                        painter: DotGridPainter(
+                                          dotColor: palette.borderLight
+                                              .withValues(alpha: 0.65),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    SizedBox(
-                                      width: timeColWidth,
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 6,
-                                          left: 2,
-                                          right: 2,
+                                // Lineas horizontales de hora, guias de media hora y etiquetas
+                                for (var h = 0; h < totalHours; h++) ...[
+                                  Positioned(
+                                    top: h * hourHeight,
+                                    left: 0,
+                                    right: 0,
+                                    height: hourHeight,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          bottom: BorderSide(
+                                            color: gridStyle == 'dots'
+                                                ? palette.borderColor
+                                                      .withValues(alpha: 0.16)
+                                                : palette.borderColor,
+                                          ),
                                         ),
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            '${(startHour + h).toString().padLeft(2, '0')}:00',
-                                            maxLines: 1,
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: palette.textMuted,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          SizedBox(
+                                            width: timeColWidth,
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 6,
+                                                left: 2,
+                                                right: 2,
+                                              ),
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  '${(startHour + h).toString().padLeft(2, '0')}:00',
+                                                  maxLines: 1,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: palette.textMuted,
+                                                    fontFeatures: const [
+                                                      FontFeature.tabularFigures(),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
                                             ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  if (hourHeight >= 38)
+                                    Positioned(
+                                      top: (h * hourHeight) + (hourHeight / 2),
+                                      left: timeColWidth,
+                                      right: 0,
+                                      height: 1,
+                                      child: IgnorePointer(
+                                        child: ColoredBox(
+                                          color: palette.borderColor.withValues(
+                                            alpha: gridStyle == 'dots'
+                                                ? 0.10
+                                                : 0.34,
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            if (hourHeight >= 38)
-                              Positioned(
-                                top: (h * hourHeight) + (hourHeight / 2),
-                                left: timeColWidth,
-                                right: 0,
-                                height: 1,
-                                child: IgnorePointer(
-                                  child: ColoredBox(
-                                    color: palette.borderColor.withValues(
-                                      alpha: gridStyle == 'dots' ? 0.10 : 0.34,
+                                ],
+                                // Columnas de dias con hover, hoy, huecos libres y bloques
+                                for (
+                                  var dIdx = 0;
+                                  dIdx < activeDays.length;
+                                  dIdx++
+                                )
+                                  Positioned(
+                                    top: 0,
+                                    left: timeColWidth + dIdx * dayWidth,
+                                    width: dayWidth,
+                                    height: bodyHeight,
+                                    child: MouseRegion(
+                                      onEnter: (_) => setState(
+                                        () => _hoveredDay = activeDays[dIdx],
+                                      ),
+                                      onExit: (_) {
+                                        if (_hoveredDay == activeDays[dIdx]) {
+                                          setState(() => _hoveredDay = null);
+                                        }
+                                      },
+                                      child: _DayColumnOverlay(
+                                        day: activeDays[dIdx],
+                                        width: dayWidth,
+                                        startHour: startHour,
+                                        endHour: endHour,
+                                        hourHeight: hourHeight,
+                                        gridStyle: gridStyle,
+                                        isToday: activeDays[dIdx] == todayDay,
+                                        isHovered:
+                                            activeDays[dIdx] == _hoveredDay,
+                                        highlightGaps: widget.highlightGaps,
+                                        selectedEntries: widget.selectedEntries,
+                                        collidingGroupIds:
+                                            widget.collidingGroupIds,
+                                        hoveredPreviewEntry:
+                                            widget.hoveredPreviewEntry,
+                                        onTapSlot: widget.onTapSlot,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ),
-                          ],
-                          // Columnas de dias con hover, hoy, huecos libres y bloques
-                          for (var dIdx = 0; dIdx < activeDays.length; dIdx++)
-                            Positioned(
-                              top: 0,
-                              left: timeColWidth + dIdx * dayWidth,
-                              width: dayWidth,
-                              height: bodyHeight,
-                              child: MouseRegion(
-                                onEnter: (_) => setState(
-                                  () => _hoveredDay = activeDays[dIdx],
-                                ),
-                                onExit: (_) {
-                                  if (_hoveredDay == activeDays[dIdx]) {
-                                    setState(() => _hoveredDay = null);
-                                  }
-                                },
-                                child: _DayColumnOverlay(
-                                  day: activeDays[dIdx],
-                                  width: dayWidth,
-                                  startHour: startHour,
-                                  endHour: endHour,
-                                  hourHeight: hourHeight,
-                                  gridStyle: gridStyle,
-                                  isToday: activeDays[dIdx] == todayDay,
-                                  isHovered: activeDays[dIdx] == _hoveredDay,
-                                  highlightGaps: widget.highlightGaps,
-                                  selectedEntries: widget.selectedEntries,
-                                  collidingGroupIds: widget.collidingGroupIds,
-                                  onTapSlot: widget.onTapSlot,
-                                ),
-                              ),
+                              ],
                             ),
-                        ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_pinchZoom != null)
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.bgCard.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: palette.accentPrimary),
+                      ),
+                      child: Text(
+                        '${(effectiveZoom * 100).round()}%',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: palette.accentPrimary,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
         );
       },
@@ -1355,6 +1881,7 @@ class _DayColumnOverlay extends StatelessWidget {
     required this.selectedEntries,
     required this.collidingGroupIds,
     required this.onTapSlot,
+    this.hoveredPreviewEntry,
   });
 
   final String day;
@@ -1369,6 +1896,7 @@ class _DayColumnOverlay extends StatelessWidget {
   final List<({SubjectModel subject, SubjectGroupModel group})> selectedEntries;
   final Set<String> collidingGroupIds;
   final ValueChanged<PlacedScheduleSlot> onTapSlot;
+  final ({SubjectModel subject, SubjectGroupModel group})? hoveredPreviewEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -1411,10 +1939,111 @@ class _DayColumnOverlay extends StatelessWidget {
           children: [
             for (final gap in gapIntervals) _buildGapHighlight(gap, palette),
             for (final placed in placedSlots) _buildPositionedBlock(placed),
+            if (hoveredPreviewEntry != null)
+              ..._buildGhostPreviewBlocks(hoveredPreviewEntry!, palette),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _buildGhostPreviewBlocks(
+    ({SubjectModel subject, SubjectGroupModel group}) previewEntry,
+    AppPalette palette,
+  ) {
+    final ghostColor = parseHexColor(previewEntry.subject.colorHex);
+    final blocks = <Widget>[];
+    for (final slot in previewEntry.group.schedule) {
+      if (slot.day != day || slot.endMinutes <= slot.startMinutes) continue;
+      final collidesWithActive = selectedEntries.any(
+        (active) => active.group.schedule.any(
+          (aSlot) =>
+              aSlot.day == day &&
+              TimeUtils.slotsOverlap(
+                slot.startMinutes,
+                slot.endMinutes,
+                aSlot.startMinutes,
+                aSlot.endMinutes,
+              ),
+        ),
+      );
+
+      final fakePlaced = PlacedScheduleSlot(
+        subject: previewEntry.subject,
+        group: previewEntry.group,
+        slot: slot,
+        columnIndex: 0,
+        totalColumns: 1,
+        hasCollision: collidesWithActive,
+      );
+      final bounds = TimetableLayoutEngine.computeBlockBounds(
+        placed: fakePlaced,
+        columnWidth: width,
+        startHour: startHour,
+        endHour: endHour,
+        hourHeight: hourHeight,
+        minBlockWidth: 20.0,
+      );
+      if (bounds == null) continue;
+
+      final borderColor = collidesWithActive ? palette.danger : ghostColor;
+      final startStr = TimeUtils.formatMinutesToTime(slot.startMinutes);
+      final endStr = TimeUtils.formatMinutesToTime(slot.endMinutes);
+
+      blocks.add(
+        Positioned(
+          top: bounds.top,
+          left: bounds.left,
+          width: bounds.width,
+          height: bounds.height,
+          child: IgnorePointer(
+            child: CustomPaint(
+              key: ValueKey(
+                'ghost_preview_${previewEntry.group.id}_${slot.id}',
+              ),
+              painter: _DashedBorderPainter(color: borderColor, radius: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: borderColor.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${collidesWithActive ? "Empalme" : "Vista previa"}: ${previewEntry.subject.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textMain,
+                      ),
+                    ),
+                    if (bounds.height >= 34)
+                      Text(
+                        '$startStr-$endStr | Gpo ${previewEntry.group.groupCode}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: collidesWithActive
+                              ? palette.danger
+                              : palette.textMain,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return blocks;
   }
 
   Widget _buildGapHighlight(
@@ -1769,5 +2398,42 @@ class _DraftSelectorMenu extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
+
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    const dashLength = 6.0;
+    const gapLength = 4.0;
+
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final next = (distance + dashLength).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashLength + gapLength;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.radius != radius;
   }
 }

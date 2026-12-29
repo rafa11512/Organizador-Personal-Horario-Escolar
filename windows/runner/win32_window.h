@@ -90,7 +90,14 @@ class Win32Window {
   // Update the window frame's theme to match the system theme.
   static void UpdateTheme(HWND const window);
 
+  // Persists and restores window bounds and maximized state in HKCU registry.
+  void SaveWindowState(HWND const window) const;
+  bool LoadWindowState(RECT* out_rect, bool* out_maximized) const;
+
   bool quit_on_close_ = false;
+  bool saved_maximized_ = false;
+  bool has_normal_rect_ = false;
+  RECT last_normal_rect_{};
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;
