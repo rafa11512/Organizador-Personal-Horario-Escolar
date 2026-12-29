@@ -106,6 +106,27 @@ La app movil reorganiza la navegacion en **3 pestanas limpias** (**Horario**, **
 
 ---
 
+## Version Web en linea (`v1-web`)
+
+Prefieres usar el organizador sin instalar nada en tu computadora? La version web (`v1-web`) esta desplegada y lista para usarse directamente desde el navegador:
+
+<div align="center">
+  <p>
+    <a href="https://organizador-personal-horario-escola.vercel.app/">
+      <img src="https://img.shields.io/badge/Abrir_Version_Web-Visitable_Funcional-8b5cf6?style=for-the-badge&logo=vercel&logoColor=white" alt="Abrir Version Web Funcional en Vercel" />
+    </a>
+  </p>
+  <p>
+    <strong>URL directa:</strong> <a href="https://organizador-personal-horario-escola.vercel.app/">https://organizador-personal-horario-escola.vercel.app/</a>
+  </p>
+</div>
+
+- **Que incluye:** todas las herramientas de la version de escritorio (comparador de borradores lado a lado, vista previa fantasma, horas muertas, atajos de teclado, guia rapida de 3 pantallas, 7 temas, estilos de cuadricula, ranking docente y exportacion PNG HD / PDF).
+- **Guardado automatico en navegador:** persiste tus horarios de forma local en `localStorage` y conserva compatibilidad total mediante respaldo `.json` con las apps nativas de **Windows** y **Android**.
+- **Codigo fuente web:** disponible en la rama [v1-web](https://github.com/rafa11512/Organizador-Personal-Horario-Escolar/tree/v1-web).
+
+---
+
 ## Descarga e instalacion
 
 ### Opcion 1: Descargar compilados oficiales (GitHub Releases)
