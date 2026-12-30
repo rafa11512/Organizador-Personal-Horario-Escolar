@@ -150,6 +150,7 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                           visualDensity: VisualDensity.compact,
                           onPressed: () {
                             _searchCtrl.clear();
+                            _setHoverPreview(null);
                             setState(() => _query = '');
                           },
                           icon: const Icon(Icons.close_rounded, size: 16),
@@ -161,7 +162,10 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                     vertical: 8,
                   ),
                 ),
-                onChanged: (val) => setState(() => _query = val),
+                onChanged: (val) {
+                  _setHoverPreview(null);
+                  setState(() => _query = val);
+                },
               ),
             ),
           Expanded(
@@ -207,6 +211,7 @@ class _MateriasGruposPanelState extends ConsumerState<MateriasGruposPanel> {
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(10),
                                 onTap: () {
+                                  _setHoverPreview(null);
                                   setState(() {
                                     if (isCollapsed) {
                                       _collapsedSubjectIds.remove(subject.id);

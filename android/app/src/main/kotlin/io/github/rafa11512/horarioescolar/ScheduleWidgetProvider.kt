@@ -175,6 +175,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             }
             views.setRemoteAdapter(R.id.widget_class_list, serviceIntent)
             views.setEmptyView(R.id.widget_class_list, R.id.widget_empty_text)
+            views.setPendingIntentTemplate(R.id.widget_class_list, openAppPending)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }

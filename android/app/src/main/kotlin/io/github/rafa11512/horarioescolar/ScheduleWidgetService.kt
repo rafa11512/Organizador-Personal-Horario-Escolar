@@ -61,6 +61,7 @@ private class ScheduleWidgetFactory(
         views.setTextViewText(R.id.widget_item_end, item.end)
         views.setTextViewText(R.id.widget_item_meta, item.meta)
         views.setInt(R.id.widget_item_color_bar, "setBackgroundColor", item.colorInt)
+        views.setOnClickFillInIntent(R.id.widget_item_root, Intent())
         return views
     }
 

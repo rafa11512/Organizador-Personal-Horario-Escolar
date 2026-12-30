@@ -116,6 +116,16 @@ class _AppShellState extends ConsumerState<AppShell> {
     final palette = AppPalette.of(context);
     final currentSection = ref.watch(currentSectionProvider);
     final rightSidebarOpen = ref.watch(rightSidebarOpenProvider);
+    ref.listen<bool>(rightSidebarOpenProvider, (_, isOpen) {
+      if (!isOpen) {
+        ref.read(hoveredPreviewGroupIdProvider.notifier).setGroupId(null);
+      }
+    });
+    ref.listen<AppSection>(currentSectionProvider, (_, next) {
+      if (next != AppSection.schedule) {
+        ref.read(hoveredPreviewGroupIdProvider.notifier).setGroupId(null);
+      }
+    });
     final leftExpanded = ref.watch(leftSidebarExpandedProvider);
     final summaryPopoverOpen = ref.watch(summaryPopoverOpenProvider);
     final storageNotice = ref.watch(storageNoticeDismissedProvider)

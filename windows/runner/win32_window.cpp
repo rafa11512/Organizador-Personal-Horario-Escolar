@@ -156,6 +156,24 @@ bool Win32Window::Create(const std::wstring& title,
     window_h = saved_rect.bottom - saved_rect.top;
     last_normal_rect_ = saved_rect;
     has_normal_rect_ = true;
+  } else {
+    MONITORINFO monitor_info{};
+    monitor_info.cbSize = sizeof(monitor_info);
+    if (GetMonitorInfo(monitor, &monitor_info)) {
+      const RECT& work = monitor_info.rcWork;
+      const int work_w = work.right - work.left;
+      const int work_h = work.bottom - work.top;
+      if (work_w > 0 && work_h > 0) {
+        window_w = (std::min)(window_w, work_w);
+        window_h = (std::min)(window_h, work_h);
+        window_x = (std::max)(
+            static_cast<int>(work.left),
+            (std::min)(window_x, static_cast<int>(work.right) - window_w));
+        window_y = (std::max)(
+            static_cast<int>(work.top),
+            (std::min)(window_y, static_cast<int>(work.bottom) - window_h));
+      }
+    }
   }
 
   HWND window = CreateWindow(

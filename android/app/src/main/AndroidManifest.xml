@@ -39,6 +39,7 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="io.github.rafa11512.horarioescolar.WIDGET_PREV_DAY" />
                 <action android:name="io.github.rafa11512.horarioescolar.WIDGET_NEXT_DAY" />
+                <action android:name="io.github.rafa11512.horarioescolar.WIDGET_TODAY" />
                 <action android:name="io.github.rafa11512.horarioescolar.WIDGET_REFRESH" />
             </intent-filter>
             <meta-data

@@ -913,6 +913,25 @@ void main() {
         ),
         findsWidgets,
       );
+      // Colapsar la materia en el panel derecho debe limpiar la vista fantasma
+      final panelCalcHeader = find.descendant(
+        of: find.byKey(const ValueKey('right_sidebar_panel')),
+        matching: find.text('Calculo Vectorial'),
+      );
+      await tester.ensureVisible(panelCalcHeader);
+      await tester.pumpAndSettle();
+      await tester.tap(panelCalcHeader);
+      await tester.pumpAndSettle();
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith(
+                'ghost_preview_grp-calc-b_',
+              ),
+        ),
+        findsNothing,
+      );
       await mouse.moveTo(const Offset(5, 5));
       await tester.pumpAndSettle();
 
@@ -1028,6 +1047,51 @@ void main() {
       expect(find.text('Guia rapida (1/3)'), findsNothing);
 
       await disposeTestApp(tester, firstRunEnv.db);
+    },
+  );
+
+  testWidgets(
+    'dialogo de grupo impide guardar bloques empalmados dentro del mismo grupo',
+    (WidgetTester tester) async {
+      final env = await pumpTestApp(
+        tester,
+        surfaceSize: const Size(1280, 820),
+      );
+
+      await tester.tap(find.text('Gestor de Materias'));
+      await settleAsync(tester);
+
+      await tester.tap(find.text('Grupo').first);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Grupo *'),
+        'Z',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Profesor'),
+        'Prof. Prueba',
+      );
+
+      final addDayBtn = find.text('Agregar dia');
+      await tester.ensureVisible(addDayBtn);
+      await tester.tap(addDayBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(addDayBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Guardar grupo'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Dos bloques del mismo grupo se empalman en Mie.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+
+      await disposeTestApp(tester, env.db);
     },
   );
 }

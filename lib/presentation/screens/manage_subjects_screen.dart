@@ -873,6 +873,25 @@ class _GroupFormDialogState extends State<_GroupFormDialog> {
                 return;
               }
             }
+            for (var i = 0; i < _draftSlots.length; i++) {
+              for (var j = i + 1; j < _draftSlots.length; j++) {
+                final a = _draftSlots[i];
+                final b = _draftSlots[j];
+                if (a.day == b.day &&
+                    TimeUtils.slotsOverlap(
+                      a.startMinutes,
+                      a.endMinutes,
+                      b.startMinutes,
+                      b.endMinutes,
+                    )) {
+                  setState(() {
+                    _slotError =
+                        'Dos bloques del mismo grupo se empalman en ${a.day}.';
+                  });
+                  return;
+                }
+              }
+            }
             final tags = _tagsCtrl.text
                 .split(',')
                 .map((t) => t.trim())
