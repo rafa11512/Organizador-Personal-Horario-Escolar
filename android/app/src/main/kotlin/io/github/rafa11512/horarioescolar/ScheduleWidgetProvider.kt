@@ -23,13 +23,14 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
     ) {
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
+            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_class_list)
         }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val action = intent.action ?: return
-        if (action == ACTION_PREV_DAY || action == ACTION_NEXT_DAY) {
+        if (action == ACTION_PREV_DAY || action == ACTION_NEXT_DAY || action == ACTION_TODAY) {
             val appWidgetId = intent.getIntExtra(
                 AppWidgetManager.EXTRA_APPWIDGET_ID,
                 AppWidgetManager.INVALID_APPWIDGET_ID
@@ -37,12 +38,22 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
 
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val days = readActiveDays(prefs)
-            val currentDay = resolveSelectedDay(prefs, appWidgetId, days)
-            val currentIndex = days.indexOf(currentDay).coerceAtLeast(0)
-            val step = if (action == ACTION_NEXT_DAY) 1 else -1
-            val nextIndex = (currentIndex + step + days.size) % days.size
-            prefs.edit().putString("$KEY_DAY_PREFIX$appWidgetId", days[nextIndex]).apply()
+            if (action == ACTION_TODAY) {
+                prefs.edit()
+                    .remove("$KEY_DAY_PREFIX$appWidgetId")
+                    .remove("$KEY_DAY_DATE_PREFIX$appWidgetId")
+                    .commit()
+            } else {
+                val days = readActiveDays(prefs)
+                val currentDay = resolveSelectedDay(prefs, appWidgetId, days)
+                val currentIndex = days.indexOf(currentDay).coerceAtLeast(0)
+                val step = if (action == ACTION_NEXT_DAY) 1 else -1
+                val nextIndex = (currentIndex + step + days.size) % days.size
+                prefs.edit()
+                    .putString("$KEY_DAY_PREFIX$appWidgetId", days[nextIndex])
+                    .putString("$KEY_DAY_DATE_PREFIX$appWidgetId", currentDateStamp())
+                    .commit()
+            }
 
             val manager = AppWidgetManager.getInstance(context)
             updateAppWidget(context, manager, appWidgetId)
@@ -56,6 +67,7 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
         for (id in appWidgetIds) {
             prefs.remove("$KEY_DAY_PREFIX$id")
+            prefs.remove("$KEY_DAY_DATE_PREFIX$id")
         }
         prefs.apply()
     }
@@ -64,8 +76,10 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
         const val PREFS_NAME = "horario_widget_prefs"
         const val KEY_PAYLOAD = "schedule_payload"
         const val KEY_DAY_PREFIX = "selected_day_"
+        const val KEY_DAY_DATE_PREFIX = "selected_day_date_"
         const val ACTION_PREV_DAY = "io.github.rafa11512.horarioescolar.WIDGET_PREV_DAY"
         const val ACTION_NEXT_DAY = "io.github.rafa11512.horarioescolar.WIDGET_NEXT_DAY"
+        const val ACTION_TODAY = "io.github.rafa11512.horarioescolar.WIDGET_TODAY"
         const val ACTION_REFRESH_WIDGET = "io.github.rafa11512.horarioescolar.WIDGET_REFRESH"
 
         private val DEFAULT_DAYS = listOf("Lun", "Mar", "Mie", "Jue", "Vie")
@@ -140,10 +154,14 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_footer, openAppPending)
             views.setOnClickPendingIntent(R.id.widget_empty_text, openAppPending)
 
-            // Botones < y > para navegar entre dias directamente en el widget
+            // Botones <, etiqueta de dia (volver a Hoy) y > para navegar entre dias en el widget
             views.setOnClickPendingIntent(
                 R.id.widget_btn_prev_day,
                 buildDayStepPendingIntent(context, appWidgetId, ACTION_PREV_DAY, 1000 + appWidgetId)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_day_label,
+                buildDayStepPendingIntent(context, appWidgetId, ACTION_TODAY, 3000 + appWidgetId)
             )
             views.setOnClickPendingIntent(
                 R.id.widget_btn_next_day,
@@ -197,12 +215,21 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int,
             activeDays: List<String>
         ): String {
+            val savedDate = prefs.getString("$KEY_DAY_DATE_PREFIX$appWidgetId", null)
             val saved = prefs.getString("$KEY_DAY_PREFIX$appWidgetId", null)
-            if (saved != null && activeDays.contains(saved)) {
+            if (savedDate == currentDateStamp() && saved != null && activeDays.contains(saved)) {
                 return saved
             }
             val today = currentTodayDayCode()
             return if (activeDays.contains(today)) today else activeDays.first()
+        }
+
+        private fun currentDateStamp(): String {
+            val cal = Calendar.getInstance()
+            val year = cal.get(Calendar.YEAR)
+            val month = cal.get(Calendar.MONTH) + 1
+            val day = cal.get(Calendar.DAY_OF_MONTH)
+            return "$year-$month-$day"
         }
 
         private fun currentTodayDayCode(): String {

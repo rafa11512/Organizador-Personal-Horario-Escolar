@@ -24,7 +24,7 @@ class MainActivity : FlutterActivity() {
                             )
                             prefs.edit()
                                 .putString(ScheduleWidgetProvider.KEY_PAYLOAD, payload)
-                                .apply()
+                                .commit()
                             ScheduleWidgetProvider.refreshAllWidgets(applicationContext)
                         }
                         result.success(true)

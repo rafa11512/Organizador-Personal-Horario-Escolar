@@ -9,6 +9,8 @@ import 'package:horario_escolar/presentation/widgets/app_notifications.dart';
 class ScheduleUndoHelper {
   ScheduleUndoHelper._();
 
+  static bool _isRestoring = false;
+
   /// Captura el estado previo antes de ejecutar [action] y muestra una
   /// notificacion flotante con boton "Deshacer" si hubo cambios.
   static Future<void> runDestructiveWithUndo({
@@ -51,17 +53,23 @@ class ScheduleUndoHelper {
     required ProviderContainer container,
     required ScaffoldMessengerState? messenger,
   }) async {
+    if (_isRestoring) return false;
     final entry = container.read(undoHistoryProvider.notifier).popLast();
     if (entry == null) return false;
 
-    final repo = await container.read(scheduleRepositoryProvider.future);
-    await repo.replaceAllData(entry.previousSnapshot);
-    container.read(scheduleZoomOverrideProvider.notifier).setPending(null);
+    _isRestoring = true;
+    try {
+      final repo = await container.read(scheduleRepositoryProvider.future);
+      await repo.replaceAllData(entry.previousSnapshot);
+      container.read(scheduleZoomOverrideProvider.notifier).setPending(null);
 
-    final ctx = messenger?.context;
-    if (ctx != null && ctx.mounted) {
-      showSuccessNotification(ctx, 'Deshecho: ${entry.description}.');
+      final ctx = messenger?.context;
+      if (ctx != null && ctx.mounted) {
+        showSuccessNotification(ctx, 'Deshecho: ${entry.description}.');
+      }
+      return true;
+    } finally {
+      _isRestoring = false;
     }
-    return true;
   }
 }

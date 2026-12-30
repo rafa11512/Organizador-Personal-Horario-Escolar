@@ -1456,12 +1456,20 @@ class _WeeklyTimetableGridState extends State<_WeeklyTimetableGrid> {
   void _handlePointerMove(PointerMoveEvent event) {
     if (!_activePointers.containsKey(event.pointer)) return;
     _activePointers[event.pointer] = event.position;
-    if (_activePointers.length >= 2 &&
-        _pinchStartDistance != null &&
-        _pinchStartZoom != null &&
-        _pinchStartDistance! > 10) {
-      final pts = _activePointers.values.toList(growable: false);
-      final dist = (pts[0] - pts[1]).distance;
+    if (_activePointers.length < 2) return;
+
+    final pts = _activePointers.values.toList(growable: false);
+    final dist = (pts[0] - pts[1]).distance;
+    if (_pinchStartDistance == null || _pinchStartZoom == null) {
+      if (dist > 10) {
+        setState(() {
+          _pinchStartDistance = dist;
+          _pinchStartZoom = _pinchZoom ?? widget.zoom;
+        });
+      }
+      return;
+    }
+    if (_pinchStartDistance! > 10) {
       final ratio = dist / _pinchStartDistance!;
       final nextZoom = (_pinchStartZoom! * ratio).clamp(
         AppConstants.minScheduleZoom,

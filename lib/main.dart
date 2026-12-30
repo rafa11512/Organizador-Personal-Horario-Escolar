@@ -4,6 +4,7 @@ import 'package:horario_escolar/core/constants/app_constants.dart';
 import 'package:horario_escolar/core/theme/app_themes.dart';
 import 'package:horario_escolar/data/platform/android_widget_service.dart';
 import 'package:horario_escolar/domain/models/schedule_models.dart';
+import 'package:horario_escolar/domain/services/schedule_calculator.dart';
 import 'package:horario_escolar/presentation/providers/navigation_providers.dart';
 import 'package:horario_escolar/presentation/providers/schedule_providers.dart';
 import 'package:horario_escolar/presentation/widgets/app_shell.dart';
@@ -25,6 +26,7 @@ class HorarioEscolarApp extends ConsumerStatefulWidget {
 class _HorarioEscolarAppState extends ConsumerState<HorarioEscolarApp> {
   bool _showIntro = true;
   bool _guideDismissedThisSession = false;
+  ScheduleSnapshot? _lastWidgetSnapshot;
 
   void _dismissIntro() {
     if (!mounted || !_showIntro) return;
@@ -41,24 +43,26 @@ class _HorarioEscolarAppState extends ConsumerState<HorarioEscolarApp> {
     }
   }
 
+  void _syncAndroidWidgetIfChanged(ScheduleSnapshot? snapshot) {
+    if (snapshot == null || identical(snapshot, _lastWidgetSnapshot)) return;
+    _lastWidgetSnapshot = snapshot;
+    final metrics = ScheduleCalculator.calculateMetrics(snapshot);
+    AndroidWidgetService.syncIfAndroid(snapshot, metrics);
+  }
+
   @override
   Widget build(BuildContext context) {
     final snapshotAsync = ref.watch(scheduleSnapshotProvider);
     final metricsAsync = ref.watch(scheduleMetricsProvider);
     final replayGuide = ref.watch(onboardingReplayRequestedProvider);
 
-    ref.listen<AsyncValue<ScheduleSnapshot>>(scheduleSnapshotProvider, (
-      _,
-      next,
-    ) {
-      final snap = next.asData?.value;
-      final metrics = ref.read(scheduleMetricsProvider).asData?.value;
-      if (snap != null && metrics != null) {
-        AndroidWidgetService.syncIfAndroid(snap, metrics);
-      }
-    });
+    ref.listen<AsyncValue<ScheduleSnapshot>>(
+      scheduleSnapshotProvider,
+      (_, next) => _syncAndroidWidgetIfChanged(next.asData?.value),
+    );
 
     final snapshotData = snapshotAsync.asData?.value;
+    _syncAndroidWidgetIfChanged(snapshotData);
     final activeThemeId =
         snapshotData?.settings.theme ?? AppConstants.defaultTheme;
     final needsFirstRunGuide =

@@ -97,6 +97,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   bool _canTriggerShortcut(BuildContext context) {
+    if (widget.isIntroActive) return false;
     return ModalRoute.of(context)?.isCurrent ?? true;
   }
 

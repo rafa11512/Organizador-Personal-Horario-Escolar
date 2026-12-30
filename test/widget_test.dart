@@ -975,6 +975,13 @@ void main() {
         findsOneWidget,
       );
 
+      // Mientras la guia esta abierta, los atajos del AppShell no deben activarse
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Nueva Materia'), findsNothing);
+
       await tester.tap(find.text('Siguiente'));
       await tester.pumpAndSettle();
       expect(find.text('Guia rapida (2/3)'), findsOneWidget);

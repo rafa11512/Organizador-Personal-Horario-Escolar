@@ -3,6 +3,7 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <algorithm>
 #include <cstdint>
 
 #include "resource.h"
@@ -436,11 +437,43 @@ bool Win32Window::LoadWindowState(RECT* out_rect,
   }
 
   RECT candidate{left, top, left + width, top + height};
-  if (MonitorFromRect(&candidate, MONITOR_DEFAULTTONULL) == nullptr) {
+  HMONITOR monitor = MonitorFromRect(&candidate, MONITOR_DEFAULTTONULL);
+  if (monitor == nullptr) {
     return false;
   }
 
-  *out_rect = candidate;
+  MONITORINFO monitor_info{};
+  monitor_info.cbSize = sizeof(monitor_info);
+  if (!GetMonitorInfo(monitor, &monitor_info)) {
+    return false;
+  }
+
+  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+  const double scale_factor = (dpi > 0 ? dpi : 96) / 96.0;
+  const LONG min_width = Scale(kMinWindowWidthDip, scale_factor);
+  const LONG min_height = Scale(kMinWindowHeightDip, scale_factor);
+
+  const RECT work = monitor_info.rcWork;
+  const LONG work_width = work.right - work.left;
+  const LONG work_height = work.bottom - work.top;
+  if (work_width <= 0 || work_height <= 0) {
+    return false;
+  }
+
+  LONG clamped_width = (std::min)(width, work_width);
+  LONG clamped_height = (std::min)(height, work_height);
+  if (clamped_width < (std::min)(min_width, work_width) ||
+      clamped_height < (std::min)(min_height, work_height)) {
+    return false;
+  }
+
+  LONG clamped_left = (std::max)(work.left,
+      (std::min)(left, work.right - clamped_width));
+  LONG clamped_top = (std::max)(work.top,
+      (std::min)(top, work.bottom - clamped_height));
+
+  *out_rect = RECT{clamped_left, clamped_top, clamped_left + clamped_width,
+                   clamped_top + clamped_height};
   *out_maximized = (raw_maximized != 0);
   return true;
 }

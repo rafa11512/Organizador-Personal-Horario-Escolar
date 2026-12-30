@@ -14,6 +14,7 @@ class AndroidWidgetService {
   static const MethodChannel _channel = MethodChannel(
     'io.github.rafa11512.horarioescolar/widget',
   );
+  static String? _lastSyncedPayload;
 
   /// Construye la representacion JSON compacta por dia para el widget Android.
   static String buildPayloadJson(
@@ -71,11 +72,13 @@ class AndroidWidgetService {
   ) async {
     if (!Platform.isAndroid) return;
     final payload = buildPayloadJson(snapshot, metrics);
+    if (payload == _lastSyncedPayload) return;
     try {
       await _channel.invokeMethod<bool>(
         'updateScheduleWidget',
         <String, Object>{'payload': payload},
       );
+      _lastSyncedPayload = payload;
     } on PlatformException {
       // Ignorar si la plataforma nativa aun no inicializo o en pruebas.
     } on MissingPluginException {
