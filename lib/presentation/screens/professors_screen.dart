@@ -51,9 +51,19 @@ class _ProfessorsScreenState extends ConsumerState<ProfessorsScreen> {
       }
     }
 
-    entries.sort(
-      (a, b) => b.group.professorRating.compareTo(a.group.professorRating),
-    );
+    entries.sort((a, b) {
+      final ratingCmp = b.group.professorRating.compareTo(
+        a.group.professorRating,
+      );
+      if (ratingCmp != 0) return ratingCmp;
+      final profCmp = a.group.professor.toLowerCase().compareTo(
+        b.group.professor.toLowerCase(),
+      );
+      if (profCmp != 0) return profCmp;
+      return a.subject.name.toLowerCase().compareTo(
+        b.subject.name.toLowerCase(),
+      );
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
