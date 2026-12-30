@@ -113,6 +113,10 @@ class _DraftComparisonDialogState extends ConsumerState<DraftComparisonDialog> {
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width >= 900;
 
+    final bothHaveClasses =
+        leftMetrics.selectedSubjectsCount > 0 &&
+        rightMetrics.selectedSubjectsCount > 0;
+
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       backgroundColor: palette.bgCard,
@@ -232,9 +236,9 @@ class _DraftComparisonDialogState extends ConsumerState<DraftComparisonDialog> {
                                 '${leftMetrics.gapHours.toStringAsFixed(leftMetrics.gapHours % 1 == 0 ? 0 : 1)} hrs',
                             rightValue:
                                 '${rightMetrics.gapHours.toStringAsFixed(rightMetrics.gapHours % 1 == 0 ? 0 : 1)} hrs',
-                            leftHighlight:
+                            leftHighlight: bothHaveClasses &&
                                 leftMetrics.gapHours < rightMetrics.gapHours,
-                            rightHighlight:
+                            rightHighlight: bothHaveClasses &&
                                 rightMetrics.gapHours < leftMetrics.gapHours,
                             palette: palette,
                           ),
@@ -272,9 +276,11 @@ class _DraftComparisonDialogState extends ConsumerState<DraftComparisonDialog> {
                             rightValue: rightMetrics.hasCollisions
                                 ? 'Con empalmes'
                                 : 'Sin empalmes',
-                            leftHighlight: !leftMetrics.hasCollisions &&
+                            leftHighlight: bothHaveClasses &&
+                                !leftMetrics.hasCollisions &&
                                 rightMetrics.hasCollisions,
-                            rightHighlight: !rightMetrics.hasCollisions &&
+                            rightHighlight: bothHaveClasses &&
+                                !rightMetrics.hasCollisions &&
                                 leftMetrics.hasCollisions,
                             leftIsDanger: leftMetrics.hasCollisions,
                             rightIsDanger: rightMetrics.hasCollisions,
