@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.RemoteViews
 import org.json.JSONObject
 import java.util.Calendar
@@ -175,7 +176,19 @@ class ScheduleWidgetProvider : AppWidgetProvider() {
             }
             views.setRemoteAdapter(R.id.widget_class_list, serviceIntent)
             views.setEmptyView(R.id.widget_class_list, R.id.widget_empty_text)
-            views.setPendingIntentTemplate(R.id.widget_class_list, openAppPending)
+            val listTemplateFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_MUTABLE
+                } else {
+                    0
+                }
+            val listTemplatePending = PendingIntent.getActivity(
+                context,
+                4000 + appWidgetId,
+                launchIntent,
+                listTemplateFlags
+            )
+            views.setPendingIntentTemplate(R.id.widget_class_list, listTemplatePending)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
